@@ -262,7 +262,7 @@
     const filtered = data.minerals.filter((m) =>
       !q || m.name.toLowerCase().includes(q) || m.symbol.toLowerCase().includes(q)
     );
-    box.innerHTML = filtered.map((m) => {
+    const renderRow = (m) => {
       const visibleBadges = m.badges.slice(0, 2);
       const extraCount = m.badges.length - visibleBadges.length;
       const allLabels = m.badges.map((b) => b.label).join(", ");
@@ -281,7 +281,19 @@
         </span>
       </div>
     `;
-    }).join("");
+    };
+    const popular = filtered.filter((m) => m.is_popular);
+    const others = filtered.filter((m) => !m.is_popular);
+    let html = "";
+    if (popular.length) {
+      html += `<div class="label-mono" style="padding:8px 12px 4px; color:var(--accent); background:rgba(10,14,20,0.6);">${i18n.group_popular || "Popular"} (${popular.length})</div>`;
+      html += popular.map(renderRow).join("");
+    }
+    if (others.length) {
+      html += `<div class="label-mono" style="padding:10px 12px 4px; color:var(--text-muted); background:rgba(10,14,20,0.6); border-top:1px solid var(--border-subtle);">${i18n.group_other || "Other"} (${others.length})</div>`;
+      html += others.map(renderRow).join("");
+    }
+    box.innerHTML = html;
 
     box.querySelectorAll(".mineral-row").forEach((el) => {
       el.addEventListener("click", () => {
@@ -364,18 +376,27 @@
     if (map.getLayer("countries-fill")) {
       if (choroActive) {
         const expr = ["match", ["coalesce", ["get", "ISO_A3"], ["get", "ADM0_A3"], ""]];
+        let matchPairs = 0;
         Object.entries(byIso).forEach(([iso, item]) => {
           if (item.status === "withheld") {
             expr.push(iso, "#5A6B80");
+            matchPairs++;
           } else if (item.share_pct !== null && item.share_pct !== undefined) {
             const p = item.share_pct;
             const col = p >= 50 ? "#2DD4BF" : p >= 30 ? "#24B0AC" : p >= 15 ? "#1E8A93" : p >= 5 ? "#186674" : p >= 1 ? "#134656" : "#0F2A3A";
             expr.push(iso, col);
+            matchPairs++;
           }
         });
-        expr.push("#0A0E14");
-        map.setPaintProperty("countries-fill", "fill-color", expr);
-        map.setPaintProperty("countries-fill", "fill-opacity", 0.78);
+        if (matchPairs > 0) {
+          expr.push("#0A0E14");
+          map.setPaintProperty("countries-fill", "fill-color", expr);
+          map.setPaintProperty("countries-fill", "fill-opacity", 0.78);
+        } else {
+          // No data for this mineral/stage -> reset map cleanly instead of keeping previous mineral!
+          map.setPaintProperty("countries-fill", "fill-color", window._POLITICAL_FILL_EXPR || "#152232");
+          map.setPaintProperty("countries-fill", "fill-opacity", 0.95);
+        }
       } else {
         map.setPaintProperty("countries-fill", "fill-color", window._POLITICAL_FILL_EXPR || "#152232");
         map.setPaintProperty("countries-fill", "fill-opacity", 0.95);

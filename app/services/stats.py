@@ -95,6 +95,7 @@ def list_minerals(lang: str = "ru", lists: str = "", mode: str = "any") -> List[
                 "category": r["category"],
                 "base_unit": r["base_unit"],
                 "alt_unit": r["alt_unit"],
+                "is_popular": bool(top),
                 "badges": get_mineral_badges(conn, r["id"]),
                 "top_country": {
                     "iso3": top["country_iso3"],
@@ -102,6 +103,7 @@ def list_minerals(lang: str = "ru", lists: str = "", mode: str = "any") -> List[
                     "share_pct": top["share_pct"],
                 } if top else None,
             })
+        out.sort(key=lambda x: (not x["is_popular"], x["name"]))
         return out
 
 

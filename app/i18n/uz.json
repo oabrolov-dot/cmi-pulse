@@ -98,5 +98,7 @@
   "manual_stages": "4 bosqiç: Zaxiralar, Qazib oliş, Qayta işlaş va Savdo alohida hisoblanadi va heç qaçon qöşilmaydi.",
   "manual_withheld": "Withheld va Maʼlumot yöq: yaşirilgan (W) va mavjud bölmagan (NA) qiymatlar aniq körsatiladi va 0 ga aylantirilmaydi.",
   "manual_search": "Ctrl+K qidiruv: EN, RU va UZ tillarida qidiradi, «Xitoy litiy» kabi sörovlarni tuşunadi.",
-  "footer_note": "CMI · Critical Minerals Intelligence · Oçiq taʼminot zanjiri maʼlumotlari"
+  "footer_note": "CMI · Critical Minerals Intelligence · Oçiq taʼminot zanjiri maʼlumotlari",
+  "group_popular": "Ommabop (maʼlumotli)",
+  "group_other": "Boşqa / Maʼlumot kam"
 }

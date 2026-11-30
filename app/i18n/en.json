@@ -98,5 +98,7 @@
   "manual_stages": "4-Stage Switcher: Switch between Reserves, Mining, Processing, and Trade independently — stages are never summed together.",
   "manual_withheld": "Withheld & NA: Proprietary withheld values (W) and missing data (NA) are explicitly badged and never converted to 0.",
   "manual_search": "Ctrl+K Search: Search across EN, RU, and UZ (both 1995 and 2026 orthographies) or combine country + mineral.",
-  "footer_note": "CMI · Critical Minerals Intelligence · Open Supply Chain Data"
+  "footer_note": "CMI · Critical Minerals Intelligence · Open Supply Chain Data",
+  "group_popular": "Popular (with data)",
+  "group_other": "Other / Limited data"
 }
