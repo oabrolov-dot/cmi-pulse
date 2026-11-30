@@ -181,16 +181,24 @@ def google_verification():
     return Response("google-site-verification: googledc84bf2788dfeb16.html", media_type="text/html")
 
 
+def _get_base_url(request: Request) -> str:
+    proto = request.headers.get("x-forwarded-proto", request.url.scheme)
+    host = request.headers.get("x-forwarded-host", request.headers.get("host", request.url.netloc))
+    return f"{proto}://{host}".rstrip("/")
+
+
 @router.get("/robots.txt")
-def robots_txt():
-    return Response("User-agent: *\nAllow: /\nSitemap: /sitemap.xml\n", media_type="text/plain")
+def robots_txt(request: Request):
+    base = _get_base_url(request)
+    return Response(f"User-agent: *\nAllow: /\nSitemap: {base}/sitemap.xml\n", media_type="text/plain")
 
 
 @router.get("/sitemap.xml")
-def sitemap():
+def sitemap(request: Request):
+    base = _get_base_url(request)
     with db_session() as conn:
         minerals = [r["slug"] for r in conn.execute("SELECT slug FROM minerals").fetchall()]
-        countries = [r["iso3"] for r in conn.execute("SELECT iso3 FROM countries").fetchall()]
+        countries = [r["iso3"] for r in conn.execute("SELECT iso3 FROM countries WHERE iso3 != 'ATA'").fetchall()]
     urls = ["/", "/ru/", "/uz/", "/compare", "/ru/compare", "/uz/compare", "/minerals", "/countries", "/tours", "/about", "/manual"]
     for pref in ("", "/ru", "/uz"):
         for s in minerals:
@@ -199,6 +207,6 @@ def sitemap():
             urls.append(f"{pref}/country/{c}")
     xml = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     for u in urls:
-        xml.append(f"  <url><loc>{u}</loc></url>")
+        xml.append(f"  <url><loc>{base}{u}</loc></url>")
     xml.append("</urlset>")
     return Response("\n".join(xml), media_type="application/xml")
