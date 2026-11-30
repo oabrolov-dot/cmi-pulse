@@ -1,0 +1,281 @@
+"""
+Внутренний REST API для фронтенда (раздел 8 Handoff + разделы 3-9, 12 ТЗ).
+"""
+import json
+import time
+from collections import defaultdict
+from typing import Optional
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import FileResponse
+
+from app.config import API_RATE_LIMIT_PER_MIN, XLSX_RATE_LIMIT_PER_HOUR
+from app.db import db_session
+from app.services.export_xlsx import generate_xlsx
+from app.services.search import hybrid_search
+from app.services.stats import (
+    compare_countries,
+    get_choropleth_stats,
+    get_country_profile,
+    get_mineral_profile,
+    list_minerals,
+)
+
+router = APIRouter(prefix="/api", tags=["internal-api"])
+
+_api_hits = defaultdict(list)
+_xlsx_hits = defaultdict(list)
+
+
+def _check_rate_limit(bucket: dict, ip: str, limit: int, window_sec: int) -> None:
+    now = time.time()
+    hits = [t for t in bucket[ip] if now - t < window_sec]
+    if len(hits) >= limit:
+        raise HTTPException(status_code=429, detail="Rate limit exceeded")
+    hits.append(now)
+    bucket[ip] = hits
+
+
+@router.get("/minerals")
+def api_minerals(
+    request: Request,
+    lang: str = "ru",
+    lists: str = "",
+    mode: str = "any",
+):
+    _check_rate_limit(_api_hits, request.client.host if request.client else "local", API_RATE_LIMIT_PER_MIN, 60)
+    return {"minerals": list_minerals(lang=lang, lists=lists, mode=mode)}
+
+
+@router.get("/minerals/{slug}")
+def api_mineral_profile(request: Request, slug: str, lang: str = "ru"):
+    _check_rate_limit(_api_hits, request.client.host if request.client else "local", API_RATE_LIMIT_PER_MIN, 60)
+    data = get_mineral_profile(slug, lang=lang)
+    if not data:
+        raise HTTPException(status_code=404, detail="Mineral not found")
+    return data
+
+
+@router.get("/countries")
+def api_countries(request: Request, lang: str = "ru"):
+    _check_rate_limit(_api_hits, request.client.host if request.client else "local", API_RATE_LIMIT_PER_MIN, 60)
+    col = f"name_{lang}" if lang in ("en", "ru", "uz") else "name_ru"
+    with db_session() as conn:
+        rows = conn.execute("SELECT * FROM countries ORDER BY is_ca DESC, name_en").fetchall()
+        return {
+            "countries": [
+                {
+                    "iso3": r["iso3"],
+                    "iso2": r["iso2"],
+                    "name": r[col],
+                    "region": r["region"],
+                    "is_ca": bool(r["is_ca"]),
+                    "lat": r["lat"],
+                    "lon": r["lon"],
+                }
+                for r in rows
+            ]
+        }
+
+
+@router.get("/countries/{iso3}")
+def api_country_profile(request: Request, iso3: str, lang: str = "ru", lists: str = "", mode: str = "any"):
+    _check_rate_limit(_api_hits, request.client.host if request.client else "local", API_RATE_LIMIT_PER_MIN, 60)
+    data = get_country_profile(iso3, lang=lang, lists=lists, mode=mode)
+    if not data:
+        raise HTTPException(status_code=404, detail="Country not found")
+    return data
+
+
+@router.get("/stats")
+def api_stats(
+    request: Request,
+    mineral: str = "li",
+    stage: str = "mining",
+    year: Optional[int] = None,
+    lang: str = "ru",
+):
+    _check_rate_limit(_api_hits, request.client.host if request.client else "local", API_RATE_LIMIT_PER_MIN, 60)
+    return get_choropleth_stats(mineral, stage=stage, year=year, lang=lang)
+
+
+@router.get("/trade")
+def api_trade(request: Request, mineral: str = "co", year: int = 2024, lang: str = "ru"):
+    _check_rate_limit(_api_hits, request.client.host if request.client else "local", API_RATE_LIMIT_PER_MIN, 60)
+    col = f"name_{lang}" if lang in ("en", "ru", "uz") else "name_ru"
+    with db_session() as conn:
+        rows = conn.execute(
+            """
+            SELECT t.*, c1.lat AS rep_lat, c1.lon AS rep_lon, c1.name_en AS rep_en, c1.name_ru AS rep_ru, c1.name_uz AS rep_uz,
+                   c2.lat AS par_lat, c2.lon AS par_lon, c2.name_en AS par_en, c2.name_ru AS par_ru, c2.name_uz AS par_uz
+            FROM trade_flows t
+            JOIN countries c1 ON c1.iso3 = t.reporter_iso3
+            JOIN countries c2 ON c2.iso3 = t.partner_iso3
+            WHERE t.mineral_id = ? AND t.year = ?
+            ORDER BY t.value_usd DESC
+            """,
+            (mineral, year),
+        ).fetchall()
+        flows = []
+        for r in rows:
+            flows.append({
+                "reporter_iso3": r["reporter_iso3"],
+                "reporter_name": r[f"rep_{lang}"],
+                "partner_iso3": r["partner_iso3"],
+                "partner_name": r[f"par_{lang}"],
+                "source_coords": [r["rep_lon"], r["rep_lat"]],
+                "target_coords": [r["par_lon"], r["par_lat"]],
+                "hs_code": r["hs_code"],
+                "stage_form": r["stage_form"],
+                "value_usd": r["value_usd"],
+                "net_weight_t": r["net_weight_t"],
+                "element_weight_t": r["element_weight_t"],
+                "source": r["source"],
+            })
+        return {"mineral": mineral, "year": year, "flows": flows}
+
+
+@router.get("/map-points")
+def api_map_points(request: Request, mineral: str = "", lists: str = "", mode: str = "any"):
+    _check_rate_limit(_api_hits, request.client.host if request.client else "local", API_RATE_LIMIT_PER_MIN, 60)
+    with db_session() as conn:
+        deposits = [dict(r) for r in conn.execute("SELECT * FROM deposits").fetchall()]
+        facilities = [dict(r) for r in conn.execute("SELECT * FROM facilities").fetchall()]
+        restrictions = [dict(r) for r in conn.execute("SELECT * FROM restrictions").fetchall()]
+
+    if mineral:
+        deposits = [d for d in deposits if f'"{mineral}"' in d["minerals_json"]]
+        facilities = [f for f in facilities if f'"{mineral}"' in f["minerals_json"]]
+        restrictions = [r for r in restrictions if r["mineral_id"] == mineral]
+
+    return {
+        "deposits": [{**d, "minerals": json.loads(d["minerals_json"])} for d in deposits],
+        "facilities": [{**f, "minerals": json.loads(f["minerals_json"])} for f in facilities],
+        "restrictions": restrictions,
+    }
+
+
+@router.get("/compare")
+def api_compare(
+    request: Request,
+    a: str = "CHN",
+    b: str = "COD",
+    mineral: str = "all",
+    year: Optional[int] = None,
+    lists: str = "",
+    mode: str = "any",
+    lang: str = "ru",
+):
+    _check_rate_limit(_api_hits, request.client.host if request.client else "local", API_RATE_LIMIT_PER_MIN, 60)
+    return compare_countries(a, b, mineral_id=mineral, year=year, lists=lists, mode=mode, lang=lang)
+
+
+@router.get("/search")
+def api_search(
+    request: Request,
+    q: str = "",
+    lang: str = "ru",
+    lists: str = "",
+    mode: str = "any",
+):
+    _check_rate_limit(_api_hits, request.client.host if request.client else "local", API_RATE_LIMIT_PER_MIN, 60)
+    return hybrid_search(q, lang=lang, lists=lists, mode=mode)
+
+
+@router.get("/tours")
+def api_tours(lang: str = "ru"):
+    col = f"title_{lang}" if lang in ("en", "ru", "uz") else "title_ru"
+    with db_session() as conn:
+        rows = conn.execute("SELECT * FROM tours").fetchall()
+        out = []
+        for r in rows:
+            stops = json.loads(r["stops_json"])
+            for s in stops:
+                s["text"] = s.get(f"text_{lang}", s.get("text_en", ""))
+            out.append({"id": r["id"], "slug": r["slug"], "title": r[col], "category": r["category"], "stops": stops})
+        return {"tours": out}
+
+
+@router.get("/scenarios")
+def api_scenarios(lang: str = "ru"):
+    tcol = f"title_{lang}" if lang in ("en", "ru", "uz") else "title_ru"
+    dcol = f"description_{lang}" if lang in ("en", "ru", "uz") else "description_ru"
+    with db_session() as conn:
+        rows = conn.execute("SELECT * FROM scenarios").fetchall()
+        return {
+            "scenarios": [
+                {
+                    "id": r["id"],
+                    "title": r[tcol],
+                    "description": r[dcol],
+                    "icon": r["icon"],
+                    "layers": json.loads(r["layers_json"]),
+                    "mineral_id": r["mineral_id"],
+                    "stage": r["stage"],
+                    "bbox": json.loads(r["bbox_json"]),
+                }
+                for r in rows
+            ]
+        }
+
+
+@router.get("/pulse")
+def api_pulse(lang: str = "ru"):
+    tcol = f"title_{lang}" if lang in ("en", "ru", "uz") else "title_ru"
+    scol = f"summary_{lang}" if lang in ("en", "ru", "uz") else "summary_ru"
+    with db_session() as conn:
+        rows = conn.execute("SELECT * FROM pulse_items ORDER BY published_at DESC").fetchall()
+        return {
+            "items": [
+                {
+                    "id": r["id"],
+                    "published_at": r["published_at"],
+                    "kind": r["kind"],
+                    "mineral_id": r["mineral_id"],
+                    "country_iso3": r["country_iso3"],
+                    "title": r[tcol],
+                    "summary": r[scol],
+                    "delta_pct": r["delta_pct"],
+                    "source": r["source"],
+                }
+                for r in rows
+            ]
+        }
+
+
+@router.get("/export.xlsx")
+def api_export_xlsx(
+    request: Request,
+    page: str = "map",
+    lang: str = "ru",
+    mineral: Optional[str] = None,
+    country: Optional[str] = None,
+    a: Optional[str] = None,
+    b: Optional[str] = None,
+    stage: Optional[str] = None,
+    lists: str = "",
+    mode: str = "any",
+):
+    ip = request.client.host if request.client else "local"
+    _check_rate_limit(_xlsx_hits, ip, XLSX_RATE_LIMIT_PER_HOUR, 3600)
+    pair = [a, b] if a and b else None
+    try:
+        path = generate_xlsx(
+            page=page,
+            lang=lang,
+            mineral_id=mineral,
+            country_iso3=country,
+            compare_pair=pair,
+            stage=stage,
+            lists=lists,
+            mode=mode,
+            view_url=str(request.url),
+        )
+    except ValueError as exc:
+        if str(exc) == "ROW_LIMIT_EXCEEDED":
+            raise HTTPException(status_code=400, detail="Сузьте фильтр: превышен лимит 100 000 строк")
+        raise
+    return FileResponse(
+        path=str(path),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        filename=path.name,
+    )

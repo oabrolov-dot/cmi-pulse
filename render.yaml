@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: cmi-pulse
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/minerals?lang=en
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: API_RATE_LIMIT_PER_MIN
+        value: 300
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        generateValue: true
+      - key: SESSION_SECRET
+        generateValue: true

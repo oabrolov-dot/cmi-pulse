@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block content %}
+<main class="page-container">
+  <div class="card">
+    <form method="get" action="{{ prefix }}/compare" style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
+      <select name="a" style="height:36px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--compare-a); border-radius:8px; padding:0 10px;">
+        {% for c in countries %}
+          <option value="{{ c.iso3 }}" {{ 'selected' if c.iso3 == a else '' }}>A: {{ c.name }} ({{ c.iso3 }})</option>
+        {% endfor %}
+      </select>
+      <a class="btn btn-icon" href="{{ prefix }}/compare?a={{ b }}&b={{ a }}&mineral={{ mineral }}" title="{{ t.swap_btn }}">⇄</a>
+      <select name="b" style="height:36px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--compare-b); border-radius:8px; padding:0 10px;">
+        {% for c in countries %}
+          <option value="{{ c.iso3 }}" {{ 'selected' if c.iso3 == b else '' }}>B: {{ c.name }} ({{ c.iso3 }})</option>
+        {% endfor %}
+      </select>
+      <select name="mineral" style="height:36px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--border-strong); border-radius:8px; padding:0 10px;">
+        <option value="all" {{ 'selected' if mineral == 'all' else '' }}>{{ t.all_minerals }}</option>
+        {% for m in minerals %}
+          <option value="{{ m.id }}" {{ 'selected' if m.id == mineral else '' }}>{{ m.name }} ({{ m.symbol }})</option>
+        {% endfor %}
+      </select>
+      <button class="btn btn-primary" type="submit">{{ t.apply_btn }}</button>
+      <a class="btn" href="/api/export.xlsx?page=compare&lang={{ lang }}&a={{ a }}&b={{ b }}&mineral={{ mineral }}">⬇ {{ t.download_xlsx }}</a>
+    </form>
+  </div>
+
+  <!-- Summary KPIs -->
+  <div class="kpi-grid">
+    <div class="kpi-card" style="border-left:3px solid var(--compare-a);">
+      <div class="label-mono" style="color:var(--compare-a)">{{ t.country_a }}</div>
+      <div class="kpi-val">{{ compare_data.country_a.name }}</div>
+      <div class="mono" style="font-size:12px; color:var(--text-secondary);">{{ compare_data.country_a.iso3 }}</div>
+    </div>
+    <div class="kpi-card" style="border-left:3px solid var(--compare-b);">
+      <div class="label-mono" style="color:var(--compare-b)">{{ t.country_b }}</div>
+      <div class="kpi-val">{{ compare_data.country_b.name }}</div>
+      <div class="mono" style="font-size:12px; color:var(--text-secondary);">{{ compare_data.country_b.iso3 }}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="label-mono" style="color:var(--text-secondary)">{{ t.bilateral_volume }}</div>
+      <div class="kpi-val">{{ compare_data.bilateral_trade | length }}</div>
+      <div class="mono" style="font-size:12px; color:var(--text-secondary);">HS flows</div>
+    </div>
+  </div>
+
+  <!-- Mini-map + Chart side by side -->
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(360px, 1fr)); gap:20px; margin-bottom:20px;">
+    <div class="card" style="margin-bottom:0;">
+      <h2 style="margin-top:0; font-size:18px;">{{ compare_data.country_a.name }} vs {{ compare_data.country_b.name }}</h2>
+      <div id="compareMap" style="height:340px; border-radius:8px; overflow:hidden; border:1px solid var(--border-subtle);"></div>
+    </div>
+
+    <div class="card" style="margin-bottom:0;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <h2 style="margin:0; font-size:18px;">{{ t.compare_chart_title }}</h2>
+        <div class="pill-dock" style="height:32px;">
+          <button class="dock-seg active" data-cmp-stage="mining" type="button" style="height:24px; padding:0 10px;">{{ t.mining }}</button>
+          <button class="dock-seg" data-cmp-stage="processing" type="button" style="height:24px; padding:0 10px;">{{ t.processing }}</button>
+          <button class="dock-seg" data-cmp-stage="reserves" type="button" style="height:24px; padding:0 10px;">{{ t.reserves }}</button>
+        </div>
+      </div>
+      <div id="butterflyChart" style="height:320px;"></div>
+    </div>
+  </div>
+
+  <!-- Side-by-Side Stage Table -->
+  <div class="card">
+    <h2 style="margin-top:0;">{{ t.compare_table_title }}</h2>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{{ t.mineral_col }}</th><th>{{ t.stage_col }}</th>
+          <th style="color:var(--compare-a)">{{ compare_data.country_a.name }} (<span class="notranslate" translate="no">{{ compare_data.country_a.iso3 }}</span>) · {{ t.share_label }}</th>
+          <th style="color:var(--compare-b)">{{ compare_data.country_b.name }} (<span class="notranslate" translate="no">{{ compare_data.country_b.iso3 }}</span>) · {{ t.share_label }}</th>
+          <th>{{ t.diff_pp }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in compare_data.rows %}
+        <tr>
+          <td>{{ r.mineral_name }} (<span class="notranslate" translate="no">{{ r.mineral_symbol }}</span>)</td>
+          <td class="label-mono">{{ r.stage }}</td>
+          <td class="mono">
+            {% if r.a.status == 'withheld' %}<span class="status-withheld" title="{{ t.withheld_tooltip }}">Withheld</span>
+            {% elif r.a.status == 'na' %}<span class="status-na">{{ t.na }}</span>
+            {% else %}{{ ("%.1f"|format(r.a.share_pct)) ~ '%' if r.a.share_pct is not none else '—' }}{% endif %}
+          </td>
+          <td class="mono">
+            {% if r.b.status == 'withheld' %}<span class="status-withheld" title="{{ t.withheld_tooltip }}">Withheld</span>
+            {% elif r.b.status == 'na' %}<span class="status-na">{{ t.na }}</span>
+            {% else %}{{ ("%.1f"|format(r.b.share_pct)) ~ '%' if r.b.share_pct is not none else '—' }}{% endif %}
+          </td>
+          <td class="mono">{{ ("%.1f"|format(r.diff_share_pct)) ~ '%' if r.diff_share_pct is not none else '—' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" style="color:var(--text-muted); padding:16px;">{{ t.na }} — <a href="{{ prefix }}/compare?a={{ a }}&b={{ b }}&mineral=all">{{ t.all_minerals }}</a></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Bilateral Trade -->
+  <div class="card">
+    <h3 style="margin-top:0;">{{ t.bilateral_trade }}</h3>
+    <table class="data-table">
+      <thead><tr><th>{{ t.reporter }}</th><th>{{ t.partner }}</th><th>{{ t.mineral_col }}</th><th>{{ t.hs_code }}</th><th>{{ t.value_usd }}</th><th>{{ t.weight_t }}</th></tr></thead>
+      <tbody>
+        {% for f in compare_data.bilateral_trade %}
+        <tr>
+          <td>{{ f.reporter_iso3 }}</td>
+          <td>{{ f.partner_iso3 }}</td>
+          <td>{{ f.mineral_name }}</td>
+          <td class="mono">{{ f.hs_code }}</td>
+          <td class="mono">{{ "{:,.0f}".format(f.value_usd or 0) }}</td>
+          <td class="mono">{{ "{:,.1f}".format(f.net_weight_t or 0) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" style="color:var(--text-muted); padding:16px;">
+          {{ t.na }} — <a href="{{ prefix }}/compare?a={{ a }}&b={{ b }}&mineral=all">{{ t.all_minerals }}</a>
+        </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const cmpRows = {{ compare_data.rows | tojson }};
+  const isoA = "{{ compare_data.country_a.iso3 }}";
+  const isoB = "{{ compare_data.country_b.iso3 }}";
+  const nameA = "{{ compare_data.country_a.name }}";
+  const nameB = "{{ compare_data.country_b.name }}";
+  const coordA = [{{ compare_data.country_a.lon or 0 }}, {{ compare_data.country_a.lat or 0 }}];
+  const coordB = [{{ compare_data.country_b.lon or 0 }}, {{ compare_data.country_b.lat or 0 }}];
+
+  document.addEventListener("DOMContentLoaded", () => {
+    window.renderButterflyChart("butterflyChart", cmpRows, nameA, nameB, "mining");
+    document.querySelectorAll("[data-cmp-stage]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-cmp-stage]").forEach((b) => b.classList.toggle("active", b === btn));
+        window.renderButterflyChart("butterflyChart", cmpRows, nameA, nameB, btn.dataset.cmpStage);
+      });
+    });
+
+    // Mini political map highlighting A (#2DD4BF) and B (#A78BFA)
+    const cmap = new maplibregl.Map({
+      container: "compareMap",
+      style: {
+        version: 8,
+        layers: [{ id: "bg", type: "background", paint: { "background-color": "#0A0E14" } }],
+        sources: {},
+      },
+      center: [35, 25],
+      zoom: 1.0,
+    });
+    cmap.on("load", async () => {
+      const geo = await (await fetch("/static/data/world_countries.geojson")).json();
+      cmap.addSource("world", { type: "geojson", data: geo });
+      cmap.addLayer({
+        id: "world-fill",
+        type: "fill",
+        source: "world",
+        paint: {
+          "fill-color": [
+            "match", ["coalesce", ["get", "ISO_A3"], ["get", "ADM0_A3"], ""],
+            isoA, "#2DD4BF",
+            isoB, "#A78BFA",
+            "#152232",
+          ],
+          "fill-opacity": 0.88,
+        },
+      });
+      cmap.addLayer({
+        id: "world-line",
+        type: "line",
+        source: "world",
+        paint: { "line-color": "#34465E", "line-width": 0.6 },
+      });
+      cmap.addSource("link-line", {
+        type: "geojson",
+        data: {
+          type: "Feature",
+          geometry: { type: "LineString", coordinates: [coordA, coordB] },
+        },
+      });
+      cmap.addLayer({
+        id: "link-line-layer",
+        type: "line",
+        source: "link-line",
+        paint: { "line-color": "#F5A524", "line-width": 2, "line-dasharray": [2, 2] },
+      });
+    });
+  });
+</script>
+{% endblock %}

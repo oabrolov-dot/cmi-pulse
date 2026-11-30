@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block content %}
+{% set m = profile.mineral %}
+<main class="page-container">
+  <div class="card" style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px;">
+    <div>
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span class="sym-badge cat-{{ m.category }} notranslate" translate="no" style="height:32px; font-size:14px;">{{ m.symbol }}</span>
+        <h1 style="margin:0; font-size:28px;">{{ m.name }}</h1>
+        {% for b in m.badges %}
+          <span class="chip notranslate" translate="no" title="{{ b.label }}">{{ b.label }}</span>
+        {% endfor %}
+      </div>
+      <p style="color:var(--text-secondary); margin:8px 0 0;">{{ m.description }}</p>
+    </div>
+    <a class="btn btn-primary" href="/api/export.xlsx?page=mineral&lang={{ lang }}&mineral={{ m.id }}">⬇ {{ t.download_xlsx }}</a>
+  </div>
+
+  <!-- 4-stage Supply Chain (TZ Section 4 & 10) -->
+  <div class="card">
+    <h2 style="margin-top:0; font-size:20px;">{{ t.supply_chain_4_stages }}</h2>
+    <div class="chain-grid">
+      {% for st_key, st_label in [('reserves', t.reserves), ('resources', t.resources), ('mining', t.mining), ('processing', t.processing)] %}
+      {% set st_data = profile.stages[st_key] %}
+      <div class="chain-col">
+        <div class="label-mono" style="color:var(--accent); margin-bottom:8px;">{{ st_label }} · {{ st_data.year }}</div>
+        {% if st_data.withheld_top3_warning %}
+          <div style="font-size:11px; color:var(--warning); margin-bottom:8px;">⚠ {{ t.withheld_top3_warn }}</div>
+        {% endif %}
+        {% for item in st_data['items'][:5] %}
+          <div style="display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px solid var(--border-subtle); font-size:13px;">
+            <a href="{{ prefix }}/country/{{ item.country_iso3 }}" style="color:var(--text-primary);">{{ item.country_name }}</a>
+            <span class="mono">
+              {% if item.status == 'withheld' %}
+                <span class="status-withheld" title="{{ t.withheld_tooltip }}">Withheld</span>
+              {% elif item.status == 'na' %}
+                <span class="status-na">{{ t.na }}</span>
+              {% else %}
+                {{ item.share_pct if item.share_pct is not none else '—' }}%
+              {% endif %}
+            </span>
+          </div>
+        {% else %}
+          <div style="color:var(--text-muted); font-size:12px;">{{ t.na }}</div>
+        {% endfor %}
+        <div style="font-size:11px; color:var(--text-muted); margin-top:8px;">{{ t.source_label }}: {{ st_data.source }} ({{ st_data.unit }})</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:20px;">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">{{ t.mining }} (%)</h3>
+        <a class="btn btn-icon" href="/api/export.xlsx?page=mineral&lang={{ lang }}&mineral={{ m.id }}&stage=mining" title="{{ t.download_xlsx }}">⬇</a>
+      </div>
+      <div id="chartMining" style="height:280px; margin-top:10px;"></div>
+    </div>
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">{{ t.processing }} (%)</h3>
+        <a class="btn btn-icon" href="/api/export.xlsx?page=mineral&lang={{ lang }}&mineral={{ m.id }}&stage=processing" title="{{ t.download_xlsx }}">⬇</a>
+      </div>
+      <div id="chartProcessing" style="height:280px; margin-top:10px;"></div>
+    </div>
+    <div class="card">
+      <h3 style="margin:0;">{{ t.price_5y }}</h3>
+      <div id="chartPrices" style="height:280px; margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <!-- Trade Table with USD / Tonnes Switch -->
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:12px;">
+      <div>
+        <h3 style="margin:0;">{{ t.trade }} (UN Comtrade)</h3>
+        <div style="font-size:12px; color:var(--text-secondary);">{{ t.weight_completeness }}: {{ profile.trade.weight_completeness_pct }}%</div>
+      </div>
+      <div class="pill-dock" style="height:34px;">
+        <button class="dock-seg active" id="tradeUsdBtn" type="button" style="height:26px;">{{ t.usd }}</button>
+        <button class="dock-seg" id="tradeTonBtn" type="button" style="height:26px;">{{ t.tonnes }}</button>
+      </div>
+    </div>
+    <table class="data-table">
+      <thead>
+        <tr><th>{{ t.exporter }}</th><th>{{ t.importer }}</th><th>{{ t.hs_code }}</th><th>{{ t.form }}</th><th id="tradeValCol">{{ t.value_usd }}</th></tr>
+      </thead>
+      <tbody id="tradeBody">
+        {% for f in profile.trade.flows %}
+        <tr data-usd="{{ f.value_usd or 0 }}" data-ton="{{ f.element_weight_t or f.net_weight_t or 0 }}">
+          <td><a href="{{ prefix }}/country/{{ f.reporter_iso3 }}">{{ f.reporter_name }}</a></td>
+          <td><a href="{{ prefix }}/country/{{ f.partner_iso3 }}">{{ f.partner_name }}</a></td>
+          <td class="mono">{{ f.hs_code }}</td>
+          <td>{{ f.stage_form }}</td>
+          <td class="mono trade-cell">{{ "{:,.0f}".format(f.value_usd or 0) }} USD</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">{{ t.uses_and_risks }}</h3>
+    <p><strong>{{ t.uses_label }}:</strong> {{ m.uses }}</p>
+    <p><strong>{{ t.risks_label }}:</strong> {{ m.risk_note }}</p>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const miningItems = {{ profile.stages.mining['items'] | tojson }};
+  const procItems = {{ profile.stages.processing['items'] | tojson }};
+  const prices = {{ profile.prices | tojson }};
+  document.addEventListener("DOMContentLoaded", () => {
+    window.renderBarChart("chartMining", miningItems, "%", "#2DD4BF");
+    window.renderBarChart("chartProcessing", procItems, "%", "#A78BFA");
+    window.renderPriceChart("chartPrices", prices);
+
+    const usdBtn = document.getElementById("tradeUsdBtn");
+    const tonBtn = document.getElementById("tradeTonBtn");
+    const colHead = document.getElementById("tradeValCol");
+    function setTradeUnit(mode) {
+      usdBtn.classList.toggle("active", mode === "usd");
+      tonBtn.classList.toggle("active", mode === "ton");
+      colHead.textContent = mode === "usd" ? "Value (USD)" : "Weight (t)";
+      document.querySelectorAll("#tradeBody tr").forEach((tr) => {
+        const val = parseFloat(mode === "usd" ? tr.dataset.usd : tr.dataset.ton);
+        tr.querySelector(".trade-cell").textContent = `${window.formatNum(val, 1)} ${mode === "usd" ? "USD" : "t"}`;
+      });
+    }
+    usdBtn?.addEventListener("click", () => setTradeUnit("usd"));
+    tonBtn?.addEventListener("click", () => setTradeUnit("ton"));
+  });
+</script>
+{% endblock %}

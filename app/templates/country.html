@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block content %}
+{% set c = profile.country %}
+<main class="page-container">
+  <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
+    <div>
+      <div class="label-mono" style="color:var(--accent)"><span class="notranslate" translate="no">{{ c.iso3 }}</span> · {{ c.region }}</div>
+      <h1 style="margin:4px 0 0; font-size:28px;">{{ c.name }}</h1>
+    </div>
+    <div style="display:flex; gap:10px;">
+      <a class="btn" href="{{ prefix }}/compare?a={{ c.iso3 }}&b=CHN">{{ t.compare }}</a>
+      <a class="btn btn-primary" href="/api/export.xlsx?page=country&lang={{ lang }}&country={{ c.iso3 }}">⬇ {{ t.download_xlsx }}</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0;">{{ t.supply_chain_footprint }}</h2>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{{ t.mineral_col }}</th><th>{{ t.stage_col }}</th><th>{{ t.year_col }}</th><th>{{ t.value_col }}</th><th>{{ t.world_share_col }}</th><th>{{ t.source_label }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in profile.stats %}
+        <tr>
+          <td><a href="{{ prefix }}/mineral/{{ s.slug }}">{{ s.mineral_name }} ({{ s.symbol }})</a></td>
+          <td class="label-mono">{{ s.stage }}</td>
+          <td class="mono">{{ s.year }}</td>
+          <td class="mono" title="Original: {{ s.original_value }} {{ s.original_unit }}">
+            {% if s.status == 'withheld' %}
+              <span class="status-withheld" title="{{ t.withheld_tooltip }}">Withheld</span>
+            {% elif s.status == 'na' %}
+              <span class="status-na">{{ t.na }}</span>
+            {% elif s.status == 'below' %}
+              &lt; {{ s.threshold_value }} {{ s.unit }}
+            {% elif s.status == 'estimated' %}
+              {{ "{:,.0f}".format(s.value or 0) }}e {{ s.unit }}
+            {% else %}
+              {{ "{:,.0f}".format(s.value or 0) }} {{ s.unit }}
+            {% endif %}
+          </td>
+          <td class="mono">{{ (s.share_pct ~ '%') if s.share_pct is not none else '—' }}</td>
+          <td style="color:var(--text-secondary);">{{ s.source }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:20px;">
+    <div class="card">
+      <h3 style="margin-top:0;">{{ t.deposits_mines }} ({{ profile.deposits | length }})</h3>
+      {% for d in profile.deposits %}
+        <div style="padding:8px 0; border-bottom:1px solid var(--border-subtle);">
+          <div style="font-weight:600;">{{ d.name }}</div>
+          <div style="font-size:12px; color:var(--text-secondary);">{{ d.status }} · {{ d.operator }} · {{ d.capacity or '—' }} {{ d.unit }}</div>
+        </div>
+      {% else %}
+        <div style="color:var(--text-muted);">{{ t.na }}</div>
+      {% endfor %}
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0;">{{ t.refineries_restrictions }}</h3>
+      {% for f in profile.facilities %}
+        <div style="padding:8px 0; border-bottom:1px solid var(--border-subtle);">
+          <div style="font-weight:600;">{{ f.name }}</div>
+          <div style="font-size:12px; color:var(--text-secondary);">{{ f.type }} · {{ f.capacity or '—' }} {{ f.unit }}</div>
+        </div>
+      {% endfor %}
+      {% for r in profile.restrictions %}
+        <div style="padding:8px 0; border-bottom:1px solid var(--border-subtle); color:var(--warning);">
+          <div class="label-mono">{{ r.type }} · {{ r.start_date }}</div>
+          <div style="font-size:12px;">{{ r.description_en }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</main>
+{% endblock %}

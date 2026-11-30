@@ -1,0 +1,199 @@
+"""
+HTML-страницы и SEO-маршруты (раздел 2 Handoff + раздел 11 ТЗ):
+- EN: /, /mineral/:slug, /country/:iso3, /compare, /minerals, /countries, /tours, /about, /manual
+- RU: /ru/, /ru/mineral/:slug, ...
+- UZ: /uz/, /uz/mineral/:slug, ...
+- CMS: /admin
+"""
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import HTMLResponse, Response
+from fastapi.templating import Jinja2Templates
+from pathlib import Path
+
+from app.db import db_session
+from app.i18n import get_translations
+from app.services.stats import compare_countries, get_country_profile, get_mineral_profile, list_minerals
+
+TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
+templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+
+router = APIRouter(tags=["pages"])
+
+
+def _ctx(request: Request, lang: str, path_suffix: str, title: str, description: str = ""):
+    t = get_translations(lang)
+    prefix = "" if lang == "en" else f"/{lang}"
+    return {
+        "request": request,
+        "lang": lang,
+        "hreflang": "uz-Latn" if lang == "uz" else lang,
+        "prefix": prefix,
+        "path_suffix": path_suffix,
+        "t": t,
+        "page_title": title,
+        "page_description": description or t["site_title"],
+        "snapshot_date": "2026-11-25",
+    }
+
+
+def _register_lang_routes(lang: str, prefix: str):
+    @router.get(f"{prefix}/" if prefix else "/", response_class=HTMLResponse)
+    def page_map(request: Request):
+        t = get_translations(lang)
+        return templates.TemplateResponse("map.html", _ctx(request, lang, "/", t["site_title"]))
+
+    @router.get(f"{prefix}/mineral/{{slug}}", response_class=HTMLResponse)
+    def page_mineral(request: Request, slug: str):
+        profile = get_mineral_profile(slug, lang=lang)
+        if not profile:
+            raise HTTPException(status_code=404, detail="Mineral not found")
+        m = profile["mineral"]
+        ctx = _ctx(
+            request,
+            lang,
+            f"/mineral/{slug}",
+            f"{m['name']} ({m['symbol']}) — CMI (Critical Minerals Intelligence)",
+            m["description"],
+        )
+        ctx["profile"] = profile
+        return templates.TemplateResponse("mineral.html", ctx)
+
+    @router.get(f"{prefix}/country/{{iso3}}", response_class=HTMLResponse)
+    def page_country(request: Request, iso3: str, lists: str = "", mode: str = "any", mineral: str = ""):
+        profile = get_country_profile(iso3, lang=lang, lists=lists, mode=mode)
+        if not profile:
+            raise HTTPException(status_code=404, detail="Country not found")
+        c = profile["country"]
+        ctx = _ctx(
+            request,
+            lang,
+            f"/country/{c['iso3']}",
+            f"{c['name']} ({c['iso3']}) — CMI (Critical Minerals Intelligence)",
+        )
+        ctx["profile"] = profile
+        ctx["filter_mineral"] = mineral
+        ctx["lists"] = lists
+        ctx["mode"] = mode
+        return templates.TemplateResponse("country.html", ctx)
+
+    @router.get(f"{prefix}/compare", response_class=HTMLResponse)
+    def page_compare(
+        request: Request,
+        a: str = "CHN",
+        b: str = "COD",
+        mineral: str = "all",
+        year: int = 2025,
+        lists: str = "",
+        mode: str = "any",
+    ):
+        a_up = a.upper()
+        b_up = b.upper()
+        if a_up == b_up:
+            b_up = "AUS" if a_up == "COD" else "COD"
+        data = compare_countries(a_up, b_up, mineral_id=mineral, year=None, lists=lists, mode=mode, lang=lang)
+        with db_session() as conn:
+            col = f"name_{lang}"
+            countries = [dict(r) for r in conn.execute(f"SELECT iso3, {col} as name FROM countries WHERE iso3 != 'ATA' ORDER BY {col}").fetchall()]
+        minerals = list_minerals(lang=lang, lists=lists, mode=mode)
+        ctx = _ctx(request, lang, "/compare", f"Compare {a_up} vs {b_up} — CMI")
+        ctx["compare_data"] = data
+        ctx["countries"] = countries
+        ctx["minerals"] = minerals
+        ctx["a"] = a_up
+        ctx["b"] = b_up
+        ctx["mineral"] = mineral
+        ctx["lists"] = lists
+        ctx["mode"] = mode
+        return templates.TemplateResponse("compare.html", ctx)
+
+    @router.get(f"{prefix}/minerals", response_class=HTMLResponse)
+    def page_minerals(request: Request, lists: str = "", mode: str = "any"):
+        ctx = _ctx(request, lang, "/minerals", f"{get_translations(lang)['minerals_dir']} — KVM Pulse")
+        ctx["dir_kind"] = "minerals"
+        ctx["items"] = list_minerals(lang=lang, lists=lists, mode=mode)
+        return templates.TemplateResponse("directory.html", ctx)
+
+    @router.get(f"{prefix}/countries", response_class=HTMLResponse)
+    def page_countries(request: Request):
+        col = f"name_{lang}"
+        reg_labels = {
+            "en": {"Central Asia": "Central Asia", "EU": "EU", "North America": "North America", "South America": "South America", "Asia": "Asia", "Europe": "Europe", "Africa": "Africa", "Oceania": "Oceania"},
+            "ru": {"Central Asia": "Центральная Азия", "EU": "ЕС", "North America": "Северная Америка", "South America": "Южная Америка", "Asia": "Азия", "Europe": "Европа", "Africa": "Африка", "Oceania": "Океания"},
+            "uz": {"Central Asia": "Markaziy Osiyo", "EU": "YI", "North America": "Şimoliy Amerika", "South America": "Janubiy Amerika", "Asia": "Osiyo", "Europe": "Yevropa", "Africa": "Afrika", "Oceania": "Okeaniya"},
+        }[lang]
+        with db_session() as conn:
+            rows = [dict(r) for r in conn.execute(
+                f"""
+                SELECT c.iso3, c.iso2, c.{col} as name, c.region, c.is_ca,
+                       COUNT(DISTINCT CASE WHEN s.status IN ('ok','estimated','zero') THEN s.mineral_id END) as mineral_count,
+                       (SELECT m.symbol FROM stage_stats s2 JOIN minerals m ON m.id=s2.mineral_id
+                        WHERE s2.country_iso3=c.iso3 AND s2.share_pct IS NOT NULL
+                        ORDER BY s2.share_pct DESC LIMIT 1) as top_symbol
+                FROM countries c
+                LEFT JOIN stage_stats s ON s.country_iso3 = c.iso3
+                WHERE c.iso3 != 'ATA'
+                GROUP BY c.iso3
+                ORDER BY c.is_ca DESC, mineral_count DESC, c.{col}
+                """
+            ).fetchall()]
+        for r in rows:
+            r["region_label"] = reg_labels.get(r["region"], r["region"])
+        ctx = _ctx(request, lang, "/countries", f"{get_translations(lang)['countries_dir']} — CMI")
+        ctx["dir_kind"] = "countries"
+        ctx["items"] = rows
+        return templates.TemplateResponse("directory.html", ctx)
+
+    @router.get(f"{prefix}/tours", response_class=HTMLResponse)
+    def page_tours(request: Request):
+        col = f"title_{lang}"
+        with db_session() as conn:
+            rows = [dict(r) for r in conn.execute(f"SELECT id, slug, {col} as title, category FROM tours").fetchall()]
+        ctx = _ctx(request, lang, "/tours", f"{get_translations(lang)['tours']} — KVM Pulse")
+        ctx["dir_kind"] = "tours"
+        ctx["items"] = rows
+        return templates.TemplateResponse("directory.html", ctx)
+
+    @router.get(f"{prefix}/about", response_class=HTMLResponse)
+    def page_about(request: Request):
+        ctx = _ctx(request, lang, "/about", f"{get_translations(lang)['about']} — KVM Pulse")
+        ctx["info_kind"] = "about"
+        return templates.TemplateResponse("info.html", ctx)
+
+    @router.get(f"{prefix}/manual", response_class=HTMLResponse)
+    def page_manual(request: Request):
+        ctx = _ctx(request, lang, "/manual", f"{get_translations(lang)['manual']} — KVM Pulse")
+        ctx["info_kind"] = "manual"
+        return templates.TemplateResponse("info.html", ctx)
+
+
+_register_lang_routes("en", "")
+_register_lang_routes("ru", "/ru")
+_register_lang_routes("uz", "/uz")
+
+
+@router.get("/admin", response_class=HTMLResponse)
+def page_admin(request: Request):
+    return templates.TemplateResponse("admin.html", _ctx(request, "ru", "/admin", "KVM Pulse CMS Admin"))
+
+
+@router.get("/robots.txt")
+def robots_txt():
+    return Response("User-agent: *\nAllow: /\nSitemap: /sitemap.xml\n", media_type="text/plain")
+
+
+@router.get("/sitemap.xml")
+def sitemap():
+    with db_session() as conn:
+        minerals = [r["slug"] for r in conn.execute("SELECT slug FROM minerals").fetchall()]
+        countries = [r["iso3"] for r in conn.execute("SELECT iso3 FROM countries").fetchall()]
+    urls = ["/", "/ru/", "/uz/", "/compare", "/ru/compare", "/uz/compare", "/minerals", "/countries", "/tours", "/about", "/manual"]
+    for pref in ("", "/ru", "/uz"):
+        for s in minerals:
+            urls.append(f"{pref}/mineral/{s}")
+        for c in countries:
+            urls.append(f"{pref}/country/{c}")
+    xml = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    for u in urls:
+        xml.append(f"  <url><loc>{u}</loc></url>")
+    xml.append("</urlset>")
+    return Response("\n".join(xml), media_type="application/xml")

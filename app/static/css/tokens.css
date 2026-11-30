@@ -1,0 +1,83 @@
+/* KVM Pulse Design System Tokens (Handoff Section 4 + TZ Section 10) */
+:root {
+  /* Base colors */
+  --bg-base: #0A0E14;
+  --bg-surface: rgba(17, 24, 35, 0.88);
+  --bg-surface-solid: #111823;
+  --bg-elevated: #1A2332;
+  --border-subtle: #243042;
+  --border-strong: #34465E;
+
+  --text-primary: #E6EDF5;
+  --text-secondary: #8B9BB0;
+  --text-muted: #5A6B80;
+
+  --accent: #2DD4BF;
+  --accent-hover: #5EEAD4;
+  --warning: #F5A524;
+  --critical: #F43F5E;
+  --success: #22C55E;
+  --info: #3B82F6;
+
+  /* Mineral categories */
+  --min-battery: #22D3EE;
+  --min-ree: #A78BFA;
+  --min-base: #F97316;
+  --min-tech: #FACC15;
+  --min-pgm: #E5E7EB;
+  --min-alloy: #F472B6;
+
+  /* Statuses & Compare (TZ Section 10) */
+  --status-withheld: repeating-linear-gradient(
+    45deg,
+    rgba(90, 107, 128, 0.35),
+    rgba(90, 107, 128, 0.35) 3px,
+    rgba(17, 24, 35, 0.7) 3px,
+    rgba(17, 24, 35, 0.7) 6px
+  );
+  --status-na-border: 1px dashed #34465E;
+  --compare-a: #2DD4BF;
+  --compare-b: #A78BFA;
+
+  /* Choropleth 6 steps */
+  --choro-1: #0F2A3A;
+  --choro-2: #134656;
+  --choro-3: #186674;
+  --choro-4: #1E8A93;
+  --choro-5: #24B0AC;
+  --choro-6: #2DD4BF;
+
+  /* Typography */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  /* Radii & Shadows */
+  --r-chip: 4px;
+  --r-btn: 8px;
+  --r-panel: 12px;
+  --r-pill: 999px;
+  --shadow-popup: 0 8px 24px rgba(0, 0, 0, 0.45);
+
+  /* Z-index layers */
+  --z-map: 0;
+  --z-controls: 10;
+  --z-sidebar: 100;
+  --z-dock: 200;
+  --z-tour: 300;
+  --z-popup: 400;
+  --z-modal: 500;
+  --z-toast: 600;
+  --z-tooltip: 700;
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur-ui: 150ms;
+  --dur-panel: 250ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-ui: 0ms;
+    --dur-panel: 0ms;
+  }
+}

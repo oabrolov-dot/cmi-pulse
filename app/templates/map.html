@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap;">{{ t.site_title }}</h1>
+<div class="map-shell">
+  <div id="map"></div>
+  <div class="map-dim-overlay" id="mapDim"></div>
+</div>
+
+<!-- Floating Dock: EXPLORE / ANALYZE + Stage Switcher (TZ Section 10) -->
+<div class="dock-wrap">
+  <div class="pill-dock" role="group" aria-label="Map Mode">
+    <button class="dock-seg active" data-mode="explore" type="button">{{ t.explore }}</button>
+    <button class="dock-seg" data-mode="analyze" type="button">{{ t.analyze }}</button>
+    <button class="btn btn-icon" id="resetLayersBtn" title="{{ t.reset_layers }}" aria-label="{{ t.reset_layers }}" type="button">↺</button>
+    <button class="btn btn-icon" id="shareBtn" title="{{ t.share_link }}" aria-label="{{ t.share_link }}" type="button">🔗</button>
+  </div>
+  <div class="pill-dock" role="group" aria-label="Supply Chain Stage">
+    <button class="dock-seg" data-stage="reserves" type="button">{{ t.reserves }}</button>
+    <button class="dock-seg active" data-stage="mining" type="button">{{ t.mining }}</button>
+    <button class="dock-seg" data-stage="processing" type="button">{{ t.processing }}</button>
+    <button class="dock-seg" data-stage="trade" type="button">{{ t.trade }}</button>
+  </div>
+</div>
+
+<!-- Left Mineral Selector + Critical Lists Filter (280px) -->
+<aside class="mineral-panel" aria-label="Mineral Selector">
+  <div class="mineral-panel-header">
+    <input id="mineralFilterInput" type="text" placeholder="Li, Co, Nd..."
+           style="height:32px; background:var(--bg-base); border:1px solid var(--border-subtle); border-radius:6px; color:var(--text-primary); padding:0 10px; font-size:13px;">
+    <div class="list-chips">
+      <button class="chip" data-list-issuer="us" type="button">{{ t.lists_us }}</button>
+      <button class="chip" data-list-issuer="eu" type="button">{{ t.lists_eu }}</button>
+      <button class="chip" data-list-issuer="ca" type="button">{{ t.lists_ca }}</button>
+      <button class="chip" id="listModeToggle" type="button" title="Intersection mode">{{ t.mode_any }}</button>
+    </div>
+    <div class="list-chips" aria-label="Regions">
+      <button class="chip" data-fly-region="EU" type="button">{{ t.reg_eu }}</button>
+      <button class="chip" data-fly-region="Central Asia" type="button">{{ t.reg_ca }}</button>
+      <button class="chip" data-fly-region="North America" type="button">{{ t.reg_na }}</button>
+      <button class="chip" data-fly-region="South America" type="button">{{ t.reg_sa }}</button>
+      <button class="chip" data-fly-region="Asia" type="button">{{ t.reg_asia }}</button>
+    </div>
+  </div>
+  <div class="mineral-list" id="mineralList"></div>
+</aside>
+
+<!-- Right Layers Sidebar (340px) -->
+<aside class="layers-sidebar" id="layersSidebar" aria-label="{{ t.layers }}">
+  <div class="sidebar-head">
+    <span class="label-mono">{{ t.layers }}</span>
+    <div style="display:flex; gap:6px;">
+      <button class="btn btn-icon" id="exportMapXlsxBtn" title="{{ t.download_xlsx }}" aria-label="{{ t.download_xlsx }}" type="button">⬇</button>
+      <button class="btn btn-icon" id="collapseSidebarBtn" title="Collapse" aria-label="Collapse layers panel" type="button">✕</button>
+    </div>
+  </div>
+  <div class="sidebar-body">
+    <!-- Selected Mineral Summary Card (D-12) -->
+    <div id="mineralSummaryCard" style="background:var(--bg-elevated); border:1px solid var(--border-subtle); border-radius:8px; padding:10px 12px; margin-bottom:12px;">
+      <div class="label-mono" style="color:var(--accent)">TOP-5</div>
+      <div id="mineralSummaryBody" style="font-size:12px; color:var(--text-secondary); margin-top:4px;">—</div>
+    </div>
+    <div class="label-mono layer-group-title">{{ t.reserves }} & {{ t.mining }}</div>
+    <label class="layer-row">
+      <span>{{ t.deposits_layer }}</span>
+      <span class="switch"><input type="checkbox" data-layer="deposits" checked><span class="slider"></span></span>
+    </label>
+    <label class="layer-row">
+      <span>{{ t.reserves_layer }}</span>
+      <span class="switch"><input type="checkbox" data-layer="reserves"><span class="slider"></span></span>
+    </label>
+    <label class="layer-row">
+      <span>{{ t.mining_layer }}</span>
+      <span class="switch"><input type="checkbox" data-layer="mining" checked><span class="slider"></span></span>
+    </label>
+
+    <div class="label-mono layer-group-title">{{ t.processing }} & {{ t.trade }}</div>
+    <label class="layer-row">
+      <span>{{ t.facilities_layer }}</span>
+      <span class="switch"><input type="checkbox" data-layer="facilities"><span class="slider"></span></span>
+    </label>
+    <label class="layer-row">
+      <span>{{ t.processing_layer }}</span>
+      <span class="switch"><input type="checkbox" data-layer="processing"><span class="slider"></span></span>
+    </label>
+    <label class="layer-row">
+      <span>{{ t.trade_layer }}</span>
+      <span class="switch"><input type="checkbox" data-layer="trade"><span class="slider"></span></span>
+    </label>
+
+    <div class="label-mono layer-group-title">{{ t.scenarios }}</div>
+    <div class="scenario-grid" id="scenarioGrid"></div>
+
+    <div class="label-mono layer-group-title">{{ t.basemap }}</div>
+    <div style="display:flex; gap:12px; padding:6px 0;">
+      <label><input type="radio" name="basemap" value="dark" checked> {{ t.basemap_dark }}</label>
+      <label><input type="radio" name="basemap" value="sat"> {{ t.basemap_sat }}</label>
+    </div>
+  </div>
+</aside>
+<button class="btn layers-reopen-btn" id="openLayersBtn" type="button" aria-label="{{ t.layers }}">{{ t.layers }}</button>
+
+<!-- Tour Panel (400px, draggable) -->
+<section class="tour-panel" id="tourPanel" aria-label="Guided Tour">
+  <div class="tour-head" id="tourHead">
+    <div>
+      <div class="label-mono" id="tourStep" style="color:var(--accent)">STOP 1 OF 3</div>
+      <div id="tourTitle" style="font-weight:600; font-size:14px;">Tour</div>
+    </div>
+    <button class="btn btn-icon" id="tourCloseBtn" type="button">✕</button>
+  </div>
+  <div style="padding:14px;">
+    <p id="tourText" style="margin:0 0 14px; font-size:13px; color:var(--text-primary);"></p>
+    <div style="display:flex; justify-content:space-between; gap:8px;">
+      <button class="btn" id="tourPrevBtn" type="button" style="flex:1; justify-content:center;">◀ PREV</button>
+      <button class="btn btn-primary" id="tourNextBtn" type="button" style="flex:1; justify-content:center;">NEXT ▶</button>
+    </div>
+  </div>
+</section>
+
+<!-- Legend (240px) -->
+<div class="legend-box">
+  <div class="label-mono" id="legendMeta" style="color:var(--text-secondary);">MINING · LI · 2025 · % · USGS</div>
+  <div class="legend-scale">
+    <span style="background:var(--choro-1)"></span>
+    <span style="background:var(--choro-2)"></span>
+    <span style="background:var(--choro-3)"></span>
+    <span style="background:var(--choro-4)"></span>
+    <span style="background:var(--choro-5)"></span>
+    <span style="background:var(--choro-6)"></span>
+  </div>
+  <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--text-muted);" class="mono">
+    <span>&lt;1%</span><span>15%</span><span>50%+</span>
+  </div>
+  <div style="display:flex; gap:8px; margin-top:6px; align-items:center;">
+    <span class="status-withheld">Withheld</span>
+    <span class="status-na">{{ t.na }}</span>
+  </div>
+</div>
+
+<!-- Bottom Bar (32px) -->
+<footer class="bottombar">
+  <div class="bottom-links">
+    <button id="openPulseBtn" type="button">{{ t.pulse_week }}</button>
+    <button id="openToursBtn" type="button">{{ t.tours }}</button>
+    <a href="{{ prefix }}/manual" style="color:var(--text-secondary);">{{ t.manual }}</a>
+  </div>
+  <div class="mono">
+    <span id="cursorCoords">28.00, 45.00</span> · <span>Data: {{ snapshot_date }}</span>
+  </div>
+</footer>
+
+<!-- Weekly Pulse Modal -->
+<div class="modal-backdrop" id="pulseModal" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <div style="padding:14px 16px; border-bottom:1px solid var(--border-subtle); display:flex; justify-content:space-between; align-items:center;">
+      <span class="label-mono" style="color:var(--accent)">{{ t.pulse_week }}</span>
+      <button class="btn btn-icon" id="closePulseBtn" type="button">✕</button>
+    </div>
+    <div id="pulseBody" style="padding:0 16px 16px; overflow-y:auto;"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/map-dashboard.js"></script>
+{% endblock %}

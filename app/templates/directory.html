@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block content %}
+<main class="page-container">
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+      <h1 style="margin:0;">
+        {% if dir_kind == 'minerals' %}{{ t.minerals_dir }} ({{ items | length }})
+        {% elif dir_kind == 'countries' %}{{ t.countries_dir }} ({{ items | length }})
+        {% else %}{{ t.tours }}{% endif %}
+      </h1>
+      {% if dir_kind == 'countries' %}
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <input id="countrySearchInput" type="text" placeholder="{{ t.search_placeholder }}"
+               style="height:32px; width:220px; background:var(--bg-base); border:1px solid var(--border-strong); border-radius:6px; color:var(--text-primary); padding:0 10px; font-size:13px;">
+        <div class="list-chips" id="regionFilterChips">
+          <button class="chip active" data-reg="all" type="button">{{ t.reg_all }}</button>
+          <button class="chip" data-reg="EU" type="button">{{ t.reg_eu }}</button>
+          <button class="chip" data-reg="Central Asia" type="button">{{ t.reg_ca }}</button>
+          <button class="chip" data-reg="North America" type="button">{{ t.reg_na }}</button>
+          <button class="chip" data-reg="South America" type="button">{{ t.reg_sa }}</button>
+          <button class="chip" data-reg="Asia" type="button">{{ t.reg_asia }}</button>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <div id="dirGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:14px;">
+      {% if dir_kind == 'minerals' %}
+        {% for m in items %}
+          <a class="kpi-card" href="{{ prefix }}/mineral/{{ m.slug }}" style="color:var(--text-primary);">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="sym-badge cat-{{ m.category }} notranslate" translate="no">{{ m.symbol }}</span>
+              <span class="mono notranslate" translate="no" style="font-size:11px; color:var(--text-secondary);">{{ m.top_country.iso3 ~ ' ' ~ ("%.1f"|format(m.top_country.share_pct)) ~ '%' if m.top_country else t.na }}</span>
+            </div>
+            <div style="font-weight:600; font-size:16px; margin-top:8px;">{{ m.name }}</div>
+            <div class="notranslate" translate="no" style="font-size:11px; color:var(--text-muted); margin-top:4px;">{{ m.badges | map(attribute='label') | join(' · ') }}</div>
+          </a>
+        {% endfor %}
+      {% elif dir_kind == 'countries' %}
+        {% for c in items %}
+          <a class="kpi-card country-card" data-region="{{ c.region }}" data-name="{{ c.name | lower }} {{ c.iso3 | lower }}" href="{{ prefix }}/country/{{ c.iso3 }}" style="color:var(--text-primary);">
+            <div class="label-mono" style="color:{{ 'var(--accent)' if c.is_ca else 'var(--text-secondary)' }}">
+              <span class="notranslate" translate="no">{{ c.iso3 }}</span> · {{ c.region_label }}
+            </div>
+            <div style="font-weight:600; font-size:16px; margin-top:6px;">{{ c.name }}</div>
+            <div style="font-size:12px; color:var(--text-secondary); margin-top:6px; display:flex; justify-content:space-between;">
+              <span>{{ t.minerals_dir }}: <strong class="mono">{{ c.mineral_count }}</strong></span>
+              {% if c.top_symbol %}<span class="chip notranslate" translate="no">{{ c.top_symbol }}</span>{% else %}<span style="color:var(--text-muted)">{{ t.na }}</span>{% endif %}
+            </div>
+          </a>
+        {% endfor %}
+      {% else %}
+        {% for tr in items %}
+          <a class="kpi-card" href="{{ prefix }}/#tour={{ tr.slug }}" style="color:var(--text-primary);">
+            <div class="label-mono" style="color:var(--accent)">{{ tr.category }}</div>
+            <div style="font-weight:600; font-size:16px; margin-top:6px;">{{ tr.title }}</div>
+          </a>
+        {% endfor %}
+      {% endif %}
+    </div>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let activeReg = "all";
+  function filterCountries() {
+    const q = (document.getElementById("countrySearchInput")?.value || "").trim().toLowerCase();
+    document.querySelectorAll(".country-card").forEach((card) => {
+      const regOk = (activeReg === "all" || card.dataset.region === activeReg);
+      const qOk = (!q || (card.dataset.name || "").includes(q));
+      card.style.display = (regOk && qOk) ? "" : "none";
+    });
+  }
+  document.querySelectorAll("#regionFilterChips .chip").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#regionFilterChips .chip").forEach((b) => b.classList.toggle("active", b === btn));
+      activeReg = btn.dataset.reg;
+      filterCountries();
+    });
+  });
+  document.getElementById("countrySearchInput")?.addEventListener("input", filterCountries);
+</script>
+{% endblock %}

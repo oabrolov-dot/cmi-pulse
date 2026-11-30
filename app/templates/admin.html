@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block content %}
+<main class="page-container">
+  <div class="card" id="loginCard">
+    <h1 style="margin-top:0;">KVM Pulse CMS Admin</h1>
+    <p style="color:var(--text-secondary);">Логин по умолчанию: <code>admin</code> / <code>kvm-admin-change-me</code> / 2FA: <code>000000</code> (измените в <code>.env</code>).</p>
+    <form id="adminLoginForm" style="display:flex; gap:10px; flex-wrap:wrap;">
+      <input id="admUser" type="text" value="admin" placeholder="Username" required style="height:36px; background:var(--bg-base); border:1px solid var(--border-strong); color:var(--text-primary); border-radius:8px; padding:0 10px;">
+      <input id="admPass" type="password" value="kvm-admin-change-me" placeholder="Password" required style="height:36px; background:var(--bg-base); border:1px solid var(--border-strong); color:var(--text-primary); border-radius:8px; padding:0 10px;">
+      <input id="admTotp" type="text" value="000000" placeholder="2FA TOTP" required style="height:36px; width:110px; background:var(--bg-base); border:1px solid var(--border-strong); color:var(--text-primary); border-radius:8px; padding:0 10px;">
+      <button class="btn btn-primary" type="submit">Войти</button>
+    </form>
+  </div>
+
+  <div id="adminDash" style="display:none;">
+    <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+      <div>
+        <div class="label-mono" style="color:var(--accent)">CMS CONTROL CENTER</div>
+        <h1 style="margin:4px 0 0;">Управление данными, ETL и справочниками</h1>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="runETL(null)">▶ Запустить все ETL</button>
+        <button class="btn" onclick="runETL('usgs')">USGS</button>
+        <button class="btn" onclick="runETL('iea')">IEA</button>
+        <button class="btn" onclick="runETL('comtrade')">Comtrade</button>
+        <button class="btn" onclick="runETL('wto')">WTO</button>
+        <button class="btn" onclick="runETL('eu_rmis')">EU RMIS</button>
+        <button class="btn" id="admLogoutBtn">Выйти</button>
+      </div>
+    </div>
+
+    <!-- Pending Validations (>50% YoY) -->
+    <div class="card">
+      <h2 style="margin-top:0;">Очередь ручной проверки (скачки &gt; 50% г/г)</h2>
+      <div id="pendingBox"></div>
+    </div>
+
+    <!-- Conversion Factors & HS Mapping -->
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(380px, 1fr)); gap:20px;">
+      <div class="card">
+        <h3 style="margin-top:0;">Коэффициенты конвертации</h3>
+        <form id="factorForm" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+          <input id="fFrom" placeholder="From (e.g. Li)" required style="height:34px; width:100px; background:var(--bg-base); border:1px solid var(--border-strong); color:var(--text-primary); border-radius:6px; padding:0 8px;">
+          <input id="fTo" placeholder="To (e.g. LCE)" required style="height:34px; width:110px; background:var(--bg-base); border:1px solid var(--border-strong); color:var(--text-primary); border-radius:6px; padding:0 8px;">
+          <input id="fVal" type="number" step="any" placeholder="Factor" required style="height:34px; width:90px; background:var(--bg-base); border:1px solid var(--border-strong); color:var(--text-primary); border-radius:6px; padding:0 8px;">
+          <button class="btn btn-primary" type="submit">Сохранить</button>
+        </form>
+        <div id="factorsBox" style="max-height:260px; overflow-y:auto;"></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">Справочник кодов HS (6 знаков)</h3>
+        <form id="hsForm" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+          <input id="hsMin" placeholder="mineral_id (li)" required style="height:34px; width:90px; background:var(--bg-base); border:1px solid var(--border-strong); color:var(--text-primary); border-radius:6px; padding:0 8px;">
+          <input id="hsCode" placeholder="HS (283691)" required style="height:34px; width:100px; background:var(--bg-base); border:1px solid var(--border-strong); color:var(--text-primary); border-radius:6px; padding:0 8px;">
+          <select id="hsFormType" style="height:34px; background:var(--bg-base); border:1px solid var(--border-strong); color:var(--text-primary); border-radius:6px; padding:0 8px;">
+            <option value="ore">ore</option>
+            <option value="concentrate">concentrate</option>
+            <option value="chemical">chemical</option>
+            <option value="metal">metal</option>
+          </select>
+          <button class="btn btn-primary" type="submit">Добавить</button>
+        </form>
+        <div id="hsBox" style="max-height:260px; overflow-y:auto;"></div>
+      </div>
+    </div>
+
+    <!-- ETL Runs, Search Misses & Audit Log -->
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(380px, 1fr)); gap:20px;">
+      <div class="card">
+        <h3 style="margin-top:0;">Последние запуски ETL</h3>
+        <div id="etlRunsBox" style="max-height:240px; overflow-y:auto;"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">Пустые поисковые запросы (для синонимов)</h3>
+        <div id="missesBox" style="max-height:240px; overflow-y:auto;"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;">Журнал изменений (Audit Log)</h3>
+      <div id="auditBox" style="max-height:240px; overflow-y:auto;"></div>
+    </div>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/admin.js"></script>
+{% endblock %}

@@ -1,0 +1,28 @@
+name: KVM Pulse ETL Schedule
+
+on:
+  schedule:
+    # Ежедневно в 03:00 UTC: UN Comtrade
+    - cron: "0 3 * * *"
+    # Еженедельно (понедельник 04:00 UTC): USGS & IEA
+    - cron: "0 4 * * 1"
+    # Ежемесячно (1-е число 05:00 UTC): WTO & EU RMIS
+    - cron: "0 5 1 * *"
+  workflow_dispatch:
+
+jobs:
+  run-etl:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: Run ETL Connectors
+        env:
+          UN_COMTRADE_API_KEY: ${{ secrets.UN_COMTRADE_API_KEY }}
+          WTO_API_KEY: ${{ secrets.WTO_API_KEY }}
+          ALERT_TELEGRAM_BOT_TOKEN: ${{ secrets.ALERT_TELEGRAM_BOT_TOKEN }}
+          ALERT_TELEGRAM_CHAT_ID: ${{ secrets.ALERT_TELEGRAM_CHAT_ID }}
+        run: python -m app.etl.runner
