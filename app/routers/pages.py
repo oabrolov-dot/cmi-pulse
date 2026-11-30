@@ -40,7 +40,7 @@ def _register_lang_routes(lang: str, prefix: str):
     @router.get(f"{prefix}/" if prefix else "/", response_class=HTMLResponse)
     def page_map(request: Request):
         t = get_translations(lang)
-        return templates.TemplateResponse("map.html", _ctx(request, lang, "/", t["site_title"]))
+        return templates.TemplateResponse(request, "map.html", _ctx(request, lang, "/", t["site_title"]))
 
     @router.get(f"{prefix}/mineral/{{slug}}", response_class=HTMLResponse)
     def page_mineral(request: Request, slug: str):
@@ -56,7 +56,7 @@ def _register_lang_routes(lang: str, prefix: str):
             m["description"],
         )
         ctx["profile"] = profile
-        return templates.TemplateResponse("mineral.html", ctx)
+        return templates.TemplateResponse(request, "mineral.html", ctx)
 
     @router.get(f"{prefix}/country/{{iso3}}", response_class=HTMLResponse)
     def page_country(request: Request, iso3: str, lists: str = "", mode: str = "any", mineral: str = ""):
@@ -74,7 +74,7 @@ def _register_lang_routes(lang: str, prefix: str):
         ctx["filter_mineral"] = mineral
         ctx["lists"] = lists
         ctx["mode"] = mode
-        return templates.TemplateResponse("country.html", ctx)
+        return templates.TemplateResponse(request, "country.html", ctx)
 
     @router.get(f"{prefix}/compare", response_class=HTMLResponse)
     def page_compare(
@@ -104,14 +104,14 @@ def _register_lang_routes(lang: str, prefix: str):
         ctx["mineral"] = mineral
         ctx["lists"] = lists
         ctx["mode"] = mode
-        return templates.TemplateResponse("compare.html", ctx)
+        return templates.TemplateResponse(request, "compare.html", ctx)
 
     @router.get(f"{prefix}/minerals", response_class=HTMLResponse)
     def page_minerals(request: Request, lists: str = "", mode: str = "any"):
         ctx = _ctx(request, lang, "/minerals", f"{get_translations(lang)['minerals_dir']} — KVM Pulse")
         ctx["dir_kind"] = "minerals"
         ctx["items"] = list_minerals(lang=lang, lists=lists, mode=mode)
-        return templates.TemplateResponse("directory.html", ctx)
+        return templates.TemplateResponse(request, "directory.html", ctx)
 
     @router.get(f"{prefix}/countries", response_class=HTMLResponse)
     def page_countries(request: Request):
@@ -141,7 +141,7 @@ def _register_lang_routes(lang: str, prefix: str):
         ctx = _ctx(request, lang, "/countries", f"{get_translations(lang)['countries_dir']} — CMI")
         ctx["dir_kind"] = "countries"
         ctx["items"] = rows
-        return templates.TemplateResponse("directory.html", ctx)
+        return templates.TemplateResponse(request, "directory.html", ctx)
 
     @router.get(f"{prefix}/tours", response_class=HTMLResponse)
     def page_tours(request: Request):
@@ -151,19 +151,19 @@ def _register_lang_routes(lang: str, prefix: str):
         ctx = _ctx(request, lang, "/tours", f"{get_translations(lang)['tours']} — KVM Pulse")
         ctx["dir_kind"] = "tours"
         ctx["items"] = rows
-        return templates.TemplateResponse("directory.html", ctx)
+        return templates.TemplateResponse(request, "directory.html", ctx)
 
     @router.get(f"{prefix}/about", response_class=HTMLResponse)
     def page_about(request: Request):
         ctx = _ctx(request, lang, "/about", f"{get_translations(lang)['about']} — KVM Pulse")
         ctx["info_kind"] = "about"
-        return templates.TemplateResponse("info.html", ctx)
+        return templates.TemplateResponse(request, "info.html", ctx)
 
     @router.get(f"{prefix}/manual", response_class=HTMLResponse)
     def page_manual(request: Request):
         ctx = _ctx(request, lang, "/manual", f"{get_translations(lang)['manual']} — KVM Pulse")
         ctx["info_kind"] = "manual"
-        return templates.TemplateResponse("info.html", ctx)
+        return templates.TemplateResponse(request, "info.html", ctx)
 
 
 _register_lang_routes("en", "")
@@ -173,7 +173,7 @@ _register_lang_routes("uz", "/uz")
 
 @router.get("/admin", response_class=HTMLResponse)
 def page_admin(request: Request):
-    return templates.TemplateResponse("admin.html", _ctx(request, "ru", "/admin", "KVM Pulse CMS Admin"))
+    return templates.TemplateResponse(request, "admin.html", _ctx(request, "ru", "/admin", "CMI CMS Admin"))
 
 
 @router.get("/robots.txt")
