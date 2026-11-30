@@ -176,6 +176,11 @@ def page_admin(request: Request):
     return templates.TemplateResponse(request, "admin.html", _ctx(request, "ru", "/admin", "CMI CMS Admin"))
 
 
+@router.get("/googledc84bf2788dfeb16.html")
+def google_verification():
+    return Response("google-site-verification: googledc84bf2788dfeb16.html", media_type="text/html")
+
+
 @router.get("/robots.txt")
 def robots_txt():
     return Response("User-agent: *\nAllow: /\nSitemap: /sitemap.xml\n", media_type="text/plain")
