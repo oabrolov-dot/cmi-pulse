@@ -84,8 +84,8 @@
     };
 
     const lat = parseFloat(params.get("lat")) || 22;
-    const lon = parseFloat(params.get("lon")) || 20;
-    const zoom = parseFloat(params.get("zoom")) || 1.35;
+    const lon = parseFloat(params.get("lon")) || 30;
+    const zoom = parseFloat(params.get("zoom")) || 1.55;
 
     map = new maplibregl.Map({
       container: "map",
@@ -94,7 +94,6 @@
       zoom: zoom,
       minZoom: 1.0,
       maxZoom: 10,
-      maxBounds: [[-240, -80], [240, 84]],
       renderWorldCopies: false,
     });
 
