@@ -83,16 +83,16 @@
       ],
     };
 
-    const lat = parseFloat(params.get("lat")) || 22;
-    const lon = parseFloat(params.get("lon")) || 30;
-    const zoom = parseFloat(params.get("zoom")) || 1.55;
+    const lat = parseFloat(params.get("lat")) || 24;
+    const lon = parseFloat(params.get("lon")) || 20;
+    const zoom = parseFloat(params.get("zoom")) || 1.85;
 
     map = new maplibregl.Map({
       container: "map",
       style: darkStyle,
       center: [lon, lat],
       zoom: zoom,
-      minZoom: 1.0,
+      minZoom: 1.5,
       maxZoom: 10,
       renderWorldCopies: false,
     });
