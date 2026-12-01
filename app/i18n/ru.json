@@ -4,8 +4,8 @@
   "site_title": "CMI — Critical Minerals Intelligence",
   "site_description": "CMI (Critical Minerals Intelligence) — исследовательская платформа цепочек поставок критических минералов: запасы, добыча, переработка и торговля.",
   "search_placeholder": "Поиск страны, минерала или рудника (Ctrl+K)",
-  "explore": "EXPLORE",
-  "analyze": "ANALYZE",
+  "explore": "Обзор",
+  "analyze": "Анализ",
   "reset_layers": "Сброс слоёв",
   "layers": "СЛОИ",
   "reserves": "Запасы",
@@ -100,5 +100,7 @@
   "manual_search": "Поиск Ctrl+K: ищет на EN, RU и UZ (обе орфографии), понимает запросы вида «Китай литий».",
   "footer_note": "CMI · Critical Minerals Intelligence · Открытые данные цепочек поставок",
   "group_popular": "Популярные (с данными)",
-  "group_other": "Прочие / Мало данных"
+  "group_other": "Прочие / Мало данных",
+  "trade_legend_hint": "Бирюзовый = Откуда (Экспорт) → Фиолетовый = Куда (Импорт)",
+  "tour_guide_title": "Интерактивный гид по карте"
 }

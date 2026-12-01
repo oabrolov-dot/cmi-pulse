@@ -4,8 +4,8 @@
   "site_title": "CMI — Critical Minerals Intelligence",
   "site_description": "CMI (Critical Minerals Intelligence) — global supply chain observatory for reserves, mining, refining, and trade.",
   "search_placeholder": "Search country, mineral, or deposit (Ctrl+K)",
-  "explore": "EXPLORE",
-  "analyze": "ANALYZE",
+  "explore": "Explore",
+  "analyze": "Analyze",
   "reset_layers": "Reset layers",
   "layers": "LAYERS",
   "reserves": "Reserves",
@@ -100,5 +100,7 @@
   "manual_search": "Ctrl+K Search: Search across EN, RU, and UZ (both 1995 and 2026 orthographies) or combine country + mineral.",
   "footer_note": "CMI · Critical Minerals Intelligence · Open Supply Chain Data",
   "group_popular": "Popular (with data)",
-  "group_other": "Other / Limited data"
+  "group_other": "Other / Limited data",
+  "trade_legend_hint": "Teal = From (Export) → Purple = To (Import)",
+  "tour_guide_title": "Interactive Map Guide"
 }

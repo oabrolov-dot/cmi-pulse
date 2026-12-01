@@ -1,27 +1,42 @@
 {% extends "base.html" %}
 {% block content %}
 <main class="page-container">
+  {% if info_kind == 'about' %}
   <div class="card">
-    {% if info_kind == 'about' %}
-      <h1 style="margin-top:0;">{{ t.about }}</h1>
-      <p>{{ t.about_intro }}</p>
-      <h3>{{ t.official_sources }}</h3>
-      <ul>
-        <li><strong>USGS</strong> — Mineral Commodity Summaries &amp; Minerals Yearbook</li>
-        <li><strong>IEA</strong> — Global Critical Minerals Outlook &amp; Data Explorer</li>
-        <li><strong>UN Comtrade &amp; WTO</strong> — HS 6-digit trade flows, export restrictions &amp; tariffs</li>
-        <li><strong>EU RMIS</strong> — European Critical Raw Materials Act (CRM &amp; SRM lists)</li>
-        <li><strong>Central Asia Registries</strong> — UZB, KAZ, KGZ, TJK, TKM</li>
-      </ul>
-    {% else %}
-      <h1 style="margin-top:0;">{{ t.manual }}</h1>
-      <ul>
-        <li>{{ t.manual_explore_analyze }}</li>
-        <li>{{ t.manual_stages }}</li>
-        <li>{{ t.manual_withheld }}</li>
-        <li>{{ t.manual_search }}</li>
-      </ul>
-    {% endif %}
+    <h1 style="margin-top:0;">{{ t.about }}</h1>
+    <p>{{ t.about_intro }}</p>
+    <h3>{{ t.official_sources }}</h3>
+    <ul>
+      <li><strong>USGS</strong> — Mineral Commodity Summaries &amp; Minerals Yearbook</li>
+      <li><strong>IEA</strong> — Global Critical Minerals Outlook &amp; Data Explorer</li>
+      <li><strong>UN Comtrade &amp; WTO</strong> — HS 6-digit trade flows, export restrictions &amp; tariffs</li>
+      <li><strong>EU RMIS</strong> — European Critical Raw Materials Act (CRM &amp; SRM lists)</li>
+      <li><strong>Central Asia Registries</strong> — UZB, KAZ, KGZ, TJK, TKM</li>
+    </ul>
   </div>
+  {% else %}
+  <div class="card">
+    <h1 style="margin-top:0;">{{ t.manual }}</h1>
+    <p style="color:var(--text-secondary);">{{ t.about_intro }}</p>
+  </div>
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px;">
+    <div class="card">
+      <div class="label-mono" style="color:var(--accent)">01 · {{ t.explore }} / {{ t.analyze }}</div>
+      <p style="margin:8px 0 0;">{{ t.manual_explore_analyze }}</p>
+    </div>
+    <div class="card">
+      <div class="label-mono" style="color:var(--accent)">02 · {{ t.supply_chain_4_stages }}</div>
+      <p style="margin:8px 0 0;">{{ t.manual_stages }}</p>
+    </div>
+    <div class="card">
+      <div class="label-mono" style="color:var(--warning)">03 · Withheld &amp; {{ t.na }}</div>
+      <p style="margin:8px 0 0;">{{ t.manual_withheld }}</p>
+    </div>
+    <div class="card">
+      <div class="label-mono" style="color:var(--accent)">04 · Ctrl+K &amp; .xlsx</div>
+      <p style="margin:8px 0 0;">{{ t.manual_search }}</p>
+    </div>
+  </div>
+  {% endif %}
 </main>
 {% endblock %}

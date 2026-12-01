@@ -100,15 +100,17 @@
 <button class="btn layers-reopen-btn" id="openLayersBtn" type="button" aria-label="{{ t.layers }}">{{ t.layers }}</button>
 
 <!-- Tour Panel (400px, draggable) -->
-<section class="tour-panel" id="tourPanel" aria-label="Guided Tour">
+<section class="tour-panel" id="tourPanel" aria-label="{{ t.tour_guide_title }}">
   <div class="tour-head" id="tourHead">
     <div>
+      <div class="label-mono" style="color:var(--text-secondary)">{{ t.tour_guide_title }}</div>
       <div class="label-mono" id="tourStep" style="color:var(--accent)">STOP 1 OF 3</div>
       <div id="tourTitle" style="font-weight:600; font-size:14px;">Tour</div>
     </div>
-    <button class="btn btn-icon" id="tourCloseBtn" type="button">✕</button>
+    <button class="btn btn-icon" id="tourCloseBtn" aria-label="Close" type="button">✕</button>
   </div>
-  <div style="padding:14px;">
+  <div style="padding:10px 14px 14px;">
+    <div id="tourSelectorChips" class="list-chips" style="margin-bottom:10px;"></div>
     <p id="tourText" style="margin:0 0 14px; font-size:13px; color:var(--text-primary);"></p>
     <div style="display:flex; justify-content:space-between; gap:8px;">
       <button class="btn" id="tourPrevBtn" type="button" style="flex:1; justify-content:center;">◀ PREV</button>

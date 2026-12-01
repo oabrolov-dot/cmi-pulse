@@ -4,8 +4,8 @@
   "site_title": "CMI — Critical Minerals Intelligence",
   "site_description": "CMI (Critical Minerals Intelligence) — muhim minerallar taʼminot zanjiri: zaxiralar, qazib oliş, qayta işlaş va savdo.",
   "search_placeholder": "Mamlakat, mineral yoki konni qidiriş (Ctrl+K)",
-  "explore": "EXPLORE",
-  "analyze": "ANALYZE",
+  "explore": "Kuzatuv",
+  "analyze": "Tahlil",
   "reset_layers": "Qatlamlarni tozalaş",
   "layers": "QATLAMAR",
   "reserves": "Zaxiralar",
@@ -100,5 +100,7 @@
   "manual_search": "Ctrl+K qidiruv: EN, RU va UZ tillarida qidiradi, «Xitoy litiy» kabi sörovlarni tuşunadi.",
   "footer_note": "CMI · Critical Minerals Intelligence · Oçiq taʼminot zanjiri maʼlumotlari",
   "group_popular": "Ommabop (maʼlumotli)",
-  "group_other": "Boşqa / Maʼlumot kam"
+  "group_other": "Boşqa / Maʼlumot kam",
+  "trade_legend_hint": "Moviy = Qayerdan (Eksport) → Binafşa = Qayerga (Import)",
+  "tour_guide_title": "Xarita böyiça interaktiv qöllanma"
 }

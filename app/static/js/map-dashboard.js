@@ -12,7 +12,7 @@
     lists: params.get("lists") ? params.get("lists").split(",").filter(Boolean) : [],
     listMode: params.get("mode") || "any",
     basemap: "dark",
-    layers: new Set((params.get("layers") || "deposits,mining").split(",").filter(Boolean)),
+    layers: new Set((params.get("layers") || "deposits").split(",").filter(Boolean)),
     tourId: null,
     tourStop: 0,
   };
@@ -53,18 +53,19 @@
       ],
     };
 
-    const lat = parseFloat(params.get("lat")) || 25;
-    const lon = parseFloat(params.get("lon")) || 28;
-    const zoom = parseFloat(params.get("zoom")) || 1.75;
+    const lat = parseFloat(params.get("lat")) || 22;
+    const lon = parseFloat(params.get("lon")) || 25;
+    const zoom = parseFloat(params.get("zoom")) || 1.5;
 
     map = new maplibregl.Map({
       container: "map",
       style: darkStyle,
       center: [lon, lat],
       zoom: zoom,
-      minZoom: 1.0,
-      maxZoom: 12,
-      renderWorldCopies: true,
+      minZoom: 1.2,
+      maxZoom: 10,
+      maxBounds: [[-179, -75], [179, 83]],
+      renderWorldCopies: false,
     });
 
     map.addControl(new maplibregl.NavigationControl(), "bottom-right");
@@ -263,21 +264,31 @@
       !q || m.name.toLowerCase().includes(q) || m.symbol.toLowerCase().includes(q)
     );
     const renderRow = (m) => {
-      const visibleBadges = m.badges.slice(0, 2);
-      const extraCount = m.badges.length - visibleBadges.length;
-      const allLabels = m.badges.map((b) => b.label).join(", ");
-      const badgeStr = visibleBadges.map((b) => `<span title="${b.label}">${b.label}</span>`).join(" · ") + (extraCount > 0 ? ` <span title="${allLabels}">+${extraCount}</span>` : "");
+      // Human-friendly list badges (no cryptic abbreviations)
+      const listNames = [];
+      const seenIss = new Set();
+      (m.badges || []).forEach((b) => {
+        if (seenIss.has(b.issuer)) return;
+        seenIss.add(b.issuer);
+        if (b.issuer === "us") listNames.push(i18n.lists_us || "US");
+        else if (b.issuer === "eu") listNames.push(i18n.lists_eu || "EU");
+        else if (b.issuer === "ca") listNames.push(i18n.lists_ca || "CA");
+      });
+      const badgeStr = listNames.join(" · ");
+      const topStr = m.top_country
+        ? `${m.top_country.name} · ${window.formatNum(m.top_country.share_pct, 1)}%`
+        : (i18n.na || "NA");
       return `
       <div class="mineral-row ${m.id === state.mineral ? "active" : ""}" data-mineral="${m.id}">
         <div class="mineral-row-left">
           <span class="sym-badge cat-${m.category} notranslate" translate="no" aria-label="${m.name}">${m.symbol}</span>
           <div style="min-width:0;">
             <div style="font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${m.name}</div>
-            <div class="notranslate" translate="no" style="font-size:11px; color:var(--text-muted);">${badgeStr}</div>
+            <div style="font-size:11px; color:var(--text-muted);">${badgeStr}</div>
           </div>
         </div>
-        <span class="mono notranslate" translate="no" style="font-size:11px; color:var(--text-secondary);">
-          ${m.top_country ? `${m.top_country.iso3} ${window.formatNum(m.top_country.share_pct, 1)}%` : (i18n.na || "NA")}
+        <span class="mono" style="font-size:11px; color:var(--text-secondary);">
+          ${topStr}
         </span>
       </div>
     `;
@@ -322,23 +333,48 @@
     if (sumBody) {
       const mName = (window._mineralNamesMap || {})[state.mineral] || state.mineral.toUpperCase();
       const mSlug = (window._mineralSlugsMap || {})[state.mineral] || state.mineral;
-      const top5 = (stData.items || []).slice(0, 5);
-      if (!top5.length) {
-        sumBody.innerHTML = `<div><strong>${mName}</strong> — ${i18n.na || "No data"}</div>`;
-      } else {
-        sumBody.innerHTML = `
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <strong style="color:var(--text-primary);">${mName}</strong>
-            <a href="${prefix}/mineral/${mSlug}" style="font-size:11px;">${i18n.profile_btn || "Profile"} →</a>
-          </div>
-          ${top5.map((it) => `
-            <div style="display:flex; justify-content:space-between; padding:2px 0;">
-              <span>${it.country_name}</span>
-              <span class="mono">${it.status === "withheld" ? "Withheld" : (it.status === "na" ? (i18n.na || "NA") : `${window.formatNum(it.share_pct || 0, 1)}%`)}</span>
+      if (state.stage === "trade") {
+        const trRes2 = await fetch(`/api/trade?mineral=${encodeURIComponent(state.mineral)}&lang=${lang}`);
+        const trData2 = await trRes2.json();
+        const flows = (trData2.flows || []).slice(0, 5);
+        if (!flows.length) {
+          sumBody.innerHTML = `<div><strong>${mName}</strong> — ${i18n.na || "No data"}</div>`;
+        } else {
+          const fmtUsd = (v) => v >= 1e9 ? `$${window.formatNum(v / 1e9, 2)}B` : `$${window.formatNum(v / 1e6, 0)}M`;
+          sumBody.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <strong style="color:var(--text-primary);">${mName} · ${i18n.trade || "Trade"}</strong>
+              <a href="${prefix}/mineral/${mSlug}" style="font-size:11px;">${i18n.profile_btn || "Profile"} →</a>
             </div>
-          `).join("")}
-          <div style="font-size:10px; color:var(--text-muted); margin-top:6px;">${i18n.source_label || "Source"}: ${stData.source} · ${stData.year}</div>
-        `;
+            <div style="font-size:11px; color:var(--accent); margin-bottom:6px;">${i18n.trade_legend_hint || "From → To"}</div>
+            ${flows.map((f) => `
+              <div style="display:flex; justify-content:space-between; padding:3px 0; border-bottom:1px solid rgba(36,48,66,0.4);">
+                <span><strong style="color:var(--accent)">${f.reporter_name}</strong> → <span style="color:#A78BFA">${f.partner_name}</span></span>
+                <span class="mono">${fmtUsd(f.value_usd || 0)}</span>
+              </div>
+            `).join("")}
+            <div style="font-size:10px; color:var(--text-muted); margin-top:6px;">${i18n.source_label || "Source"}: UN Comtrade · 2024</div>
+          `;
+        }
+      } else {
+        const top5 = (stData.items || []).slice(0, 5);
+        if (!top5.length) {
+          sumBody.innerHTML = `<div><strong>${mName}</strong> — ${i18n.na || "No data"}</div>`;
+        } else {
+          sumBody.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <strong style="color:var(--text-primary);">${mName}</strong>
+              <a href="${prefix}/mineral/${mSlug}" style="font-size:11px;">${i18n.profile_btn || "Profile"} →</a>
+            </div>
+            ${top5.map((it) => `
+              <div style="display:flex; justify-content:space-between; padding:2px 0;">
+                <span>${it.country_name}</span>
+                <span class="mono">${it.status === "withheld" ? "Withheld" : (it.status === "na" ? (i18n.na || "NA") : `${window.formatNum(it.share_pct || 0, 1)}%`)}</span>
+              </div>
+            `).join("")}
+            <div style="font-size:10px; color:var(--text-muted); margin-top:6px;">${i18n.source_label || "Source"}: ${stData.source} · ${stData.year}</div>
+          `;
+        }
       }
     }
 
@@ -372,7 +408,7 @@
     };
     map.getSource("facilities-src")?.setData(facGeo);
 
-    const choroActive = state.mode === "analyze" || state.layers.has("mining") || state.layers.has("reserves") || state.layers.has("processing");
+    const choroActive = state.mode === "analyze";
     if (map.getLayer("countries-fill")) {
       if (choroActive) {
         const expr = ["match", ["coalesce", ["get", "ISO_A3"], ["get", "ADM0_A3"], ""]];
@@ -439,11 +475,14 @@
       });
     });
 
-    // Stage switcher (Reserves / Mining / Processing / Trade)
+    // Stage switcher (Reserves / Mining / Processing / Trade) — automatically switches to Analyze mode so map reacts immediately
     document.querySelectorAll("[data-stage]").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.stage === state.stage);
       btn.addEventListener("click", () => {
         state.stage = btn.dataset.stage;
+        state.mode = "analyze";
+        document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b.dataset.mode === "analyze"));
+        document.getElementById("mapDim")?.classList.add("active");
         document.querySelectorAll("[data-stage]").forEach((b) => b.classList.toggle("active", b === btn));
         syncURL();
         refreshData();
@@ -598,6 +637,14 @@
       });
     }
 
+    const tourChips = document.getElementById("tourSelectorChips");
+    if (tourChips) {
+      tourChips.innerHTML = toursData.map((t, i) => `<button class="chip" data-tour-idx="${i}" type="button">${t.title}</button>`).join("");
+      tourChips.querySelectorAll("[data-tour-idx]").forEach((b) => {
+        b.addEventListener("click", () => startTour(parseInt(b.dataset.tourIdx, 10)));
+      });
+    }
+
     document.getElementById("openToursBtn")?.addEventListener("click", () => startTour(0));
     document.getElementById("tourPrevBtn")?.addEventListener("click", () => moveTour(-1));
     document.getElementById("tourNextBtn")?.addEventListener("click", () => moveTour(1));
@@ -629,6 +676,7 @@
     if (!toursData.length) return;
     state.tourId = toursData[idx].id;
     state.tourStop = 0;
+    document.querySelectorAll("#tourSelectorChips .chip").forEach((b, i) => b.classList.toggle("active", i === idx));
     document.getElementById("tourPanel")?.classList.add("open");
     renderTourStop();
   }
