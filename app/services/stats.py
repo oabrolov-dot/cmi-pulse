@@ -66,7 +66,7 @@ def get_mineral_badges(conn, mineral_id: str) -> List[Dict[str, Any]]:
     return badges
 
 
-def list_minerals(lang: str = "ru", lists: str = "", mode: str = "any") -> List[Dict[str, Any]]:
+def list_minerals(lang: str = "ru", lists: str = "", mode: str = "any", stage: str = "mining") -> List[Dict[str, Any]]:
     name_col = f"name_{lang}" if lang in ("en", "ru", "uz") else "name_ru"
     with db_session() as conn:
         allowed = get_allowed_mineral_ids(conn, lists, mode)
@@ -75,17 +75,39 @@ def list_minerals(lang: str = "ru", lists: str = "", mode: str = "any") -> List[
         for r in rows:
             if allowed is not None and r["id"] not in allowed:
                 continue
-            top = conn.execute(
-                """
-                SELECT s.country_iso3, s.share_pct, c.name_en, c.name_ru, c.name_uz
-                FROM stage_stats s
-                JOIN countries c ON c.iso3 = s.country_iso3
-                WHERE s.mineral_id = ? AND s.share_pct IS NOT NULL AND s.status IN ('ok', 'estimated', 'zero')
-                ORDER BY CASE s.stage WHEN 'mining' THEN 1 WHEN 'processing' THEN 2 WHEN 'reserves' THEN 3 ELSE 4 END,
-                         s.year DESC, s.share_pct DESC LIMIT 1
-                """,
-                (r["id"],),
-            ).fetchone()
+            top = None
+            if stage == "trade":
+                tr_rows = conn.execute(
+                    """
+                    SELECT t.reporter_iso3 AS country_iso3, SUM(COALESCE(t.value_usd, 0)) AS v,
+                           c.name_en, c.name_ru, c.name_uz
+                    FROM trade_flows t
+                    JOIN countries c ON c.iso3 = t.reporter_iso3
+                    WHERE t.mineral_id = ? AND t.flow = 'export'
+                    GROUP BY t.reporter_iso3
+                    ORDER BY v DESC
+                    """,
+                    (r["id"],),
+                ).fetchall()
+                tot = sum(x["v"] for x in tr_rows)
+                if tr_rows and tot > 0:
+                    top = {
+                        "country_iso3": tr_rows[0]["country_iso3"],
+                        "share_pct": round((tr_rows[0]["v"] / tot) * 100.0, 1),
+                        name_col: tr_rows[0][name_col],
+                    }
+            else:
+                st = stage if stage in ("reserves", "resources", "mining", "processing") else "mining"
+                top = conn.execute(
+                    """
+                    SELECT s.country_iso3, s.share_pct, c.name_en, c.name_ru, c.name_uz
+                    FROM stage_stats s
+                    JOIN countries c ON c.iso3 = s.country_iso3
+                    WHERE s.mineral_id = ? AND s.stage = ? AND s.share_pct IS NOT NULL AND s.status IN ('ok', 'estimated', 'zero')
+                    ORDER BY s.year DESC, s.share_pct DESC LIMIT 1
+                    """,
+                    (r["id"], st),
+                ).fetchone()
             out.append({
                 "id": r["id"],
                 "slug": r["slug"],

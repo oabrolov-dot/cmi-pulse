@@ -41,9 +41,10 @@ def api_minerals(
     lang: str = "ru",
     lists: str = "",
     mode: str = "any",
+    stage: str = "mining",
 ):
     _check_rate_limit(_api_hits, request.client.host if request.client else "local", API_RATE_LIMIT_PER_MIN, 60)
-    return {"minerals": list_minerals(lang=lang, lists=lists, mode=mode)}
+    return {"minerals": list_minerals(lang=lang, lists=lists, mode=mode, stage=stage)}
 
 
 @router.get("/minerals/{slug}")

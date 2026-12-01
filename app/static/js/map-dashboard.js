@@ -22,6 +22,36 @@
   let deckOverlay = null;
   let toursData = [];
 
+  function humanizeUnit(u) {
+    if (!u) return "";
+    if (lang === "ru") {
+      return u
+        .replace("t REO/yr", "т РЗМ/год")
+        .replace("t LCE/yr", "т LCE/год")
+        .replace("t ore/yr", "т руды/год")
+        .replace(/t ([A-Za-z0-9]+)\/yr/, "т $1/год")
+        .replace("t/yr", "т/год");
+    }
+    if (lang === "uz") {
+      return u
+        .replace("t REO/yr", "t nodir yer/yil")
+        .replace("t LCE/yr", "t LCE/yil")
+        .replace("t ore/yr", "t ruda/yil")
+        .replace(/t ([A-Za-z0-9]+)\/yr/, "t $1/yil")
+        .replace("t/yr", "t/yil");
+    }
+    return u;
+  }
+
+  function humanizeStatus(st) {
+    const mapSt = {
+      en: { production: "Production", development: "Development", exploration: "Exploration", refinery: "Refinery", smelter: "Smelter" },
+      ru: { production: "Добыча", development: "Разработка", exploration: "Разведка", refinery: "Завод переработки", smelter: "Металлургический завод" },
+      uz: { production: "Qazib oliş", development: "Özlaşţiriş", exploration: "Qidiriş", refinery: "Qayta işlaş zavodi", smelter: "Eritiş zavodi" },
+    };
+    return (mapSt[lang] || mapSt.en)[st] || st;
+  }
+
   function syncURL() {
     const p = new URLSearchParams();
     p.set("mineral", state.mineral);
@@ -54,17 +84,17 @@
     };
 
     const lat = parseFloat(params.get("lat")) || 22;
-    const lon = parseFloat(params.get("lon")) || 25;
-    const zoom = parseFloat(params.get("zoom")) || 1.5;
+    const lon = parseFloat(params.get("lon")) || 20;
+    const zoom = parseFloat(params.get("zoom")) || 1.35;
 
     map = new maplibregl.Map({
       container: "map",
       style: darkStyle,
       center: [lon, lat],
       zoom: zoom,
-      minZoom: 1.2,
+      minZoom: 1.0,
       maxZoom: 10,
-      maxBounds: [[-179, -75], [179, 83]],
+      maxBounds: [[-240, -80], [240, 84]],
       renderWorldCopies: false,
     });
 
@@ -213,27 +243,31 @@
 
       map.on("click", "deposits-points", (e) => {
         const p = e.features[0].properties;
+        map.easeTo({ center: e.lngLat, duration: 450 });
+        const capStr = p.capacity ? `${window.formatNum(p.capacity, 0)} ${humanizeUnit(p.unit)}` : "—";
         new maplibregl.Popup()
           .setLngLat(e.lngLat)
           .setHTML(`
-            <div class="label-mono" style="color:var(--accent)">${p.status} · ${p.country_iso3}</div>
+            <div class="label-mono" style="color:var(--accent)">${humanizeStatus(p.status)} · ${p.country_iso3}</div>
             <div style="font-weight:600; font-size:15px; margin:4px 0;">${p.name}</div>
-            <div style="font-size:12px; color:var(--text-secondary);">${p.operator || ""} · ${p.capacity || "—"} ${p.unit || ""}</div>
-            <div style="font-size:11px; color:var(--text-muted); margin-top:6px;">Source: ${p.source}</div>
-            <a class="btn" style="margin-top:8px;" href="${prefix}/country/${p.country_iso3}">${p.country_iso3} Profile</a>
+            <div style="font-size:12px; color:var(--text-secondary);">${p.operator || ""} · ${capStr}</div>
+            <div style="font-size:11px; color:var(--text-muted); margin-top:6px;">${i18n.source_label || "Source"}: ${p.source}</div>
+            <a class="btn" style="margin-top:8px;" href="${prefix}/country/${p.country_iso3}">${i18n.profile_btn || "Profile"}</a>
           `)
           .addTo(map);
       });
 
       map.on("click", "facilities-points", (e) => {
         const p = e.features[0].properties;
+        map.easeTo({ center: e.lngLat, duration: 450 });
+        const capStr = p.capacity ? `${window.formatNum(p.capacity, 0)} ${humanizeUnit(p.unit)}` : "—";
         new maplibregl.Popup()
           .setLngLat(e.lngLat)
           .setHTML(`
-            <div class="label-mono" style="color:var(--warning)">${p.type} · ${p.country_iso3}</div>
+            <div class="label-mono" style="color:var(--warning)">${humanizeStatus(p.type)} · ${p.country_iso3}</div>
             <div style="font-weight:600; font-size:15px; margin:4px 0;">${p.name}</div>
-            <div style="font-size:12px; color:var(--text-secondary);">Capacity: ${p.capacity || "—"} ${p.unit || ""}</div>
-            <div style="font-size:11px; color:var(--text-muted); margin-top:6px;">Source: ${p.source}</div>
+            <div style="font-size:12px; color:var(--text-secondary);">${i18n.capacity_label || "Capacity"}: ${capStr}</div>
+            <div style="font-size:11px; color:var(--text-muted); margin-top:6px;">${i18n.source_label || "Source"}: ${p.source}</div>
           `)
           .addTo(map);
       });
@@ -248,7 +282,7 @@
   }
 
   async function refreshMineralsList() {
-    const url = `/api/minerals?lang=${lang}&lists=${encodeURIComponent(state.lists.join(","))}&mode=${state.listMode}`;
+    const url = `/api/minerals?lang=${lang}&lists=${encodeURIComponent(state.lists.join(","))}&mode=${state.listMode}&stage=${state.stage}`;
     const res = await fetch(url);
     const data = await res.json();
     const box = document.getElementById("mineralList");
@@ -439,21 +473,37 @@
       }
     }
 
-    // 3. Trade Arcs via deck.gl
+    // 3. Trade Arcs + Endpoint Markers via deck.gl
     if (deckOverlay) {
-      if (state.layers.has("trade") || state.stage === "trade") {
+      if (state.layers.has("trade") || (state.mode === "analyze" && state.stage === "trade")) {
         const trRes = await fetch(`/api/trade?mineral=${encodeURIComponent(state.mineral)}&lang=${lang}`);
         const trData = await trRes.json();
+        const flows = trData.flows || [];
         const arcLayer = new deck.ArcLayer({
           id: "trade-arcs",
-          data: trData.flows || [],
+          data: flows,
+          pickable: true,
           getSourcePosition: (d) => d.source_coords,
           getTargetPosition: (d) => d.target_coords,
-          getSourceColor: [45, 212, 191, 200],
-          getTargetColor: [167, 139, 250, 200],
-          getWidth: (d) => Math.max(2, Math.min(10, Math.log10((d.value_usd || 1000) / 1e6) * 2.5)),
+          getSourceColor: [45, 212, 191, 240],
+          getTargetColor: [167, 139, 250, 240],
+          getWidth: (d) => Math.max(4, Math.min(12, Math.log10((d.value_usd || 1e6) / 1e6) * 3.5)),
         });
-        deckOverlay.setProps({ layers: [arcLayer] });
+        const pointsData = [];
+        flows.forEach((f) => {
+          pointsData.push({ coords: f.source_coords, color: [45, 212, 191, 255], label: `${f.reporter_name} (Export)` });
+          pointsData.push({ coords: f.target_coords, color: [167, 139, 250, 255], label: `${f.partner_name} (Import)` });
+        });
+        const ptLayer = new deck.ScatterplotLayer({
+          id: "trade-endpoints",
+          data: pointsData,
+          getPosition: (d) => d.coords,
+          getFillColor: (d) => d.color,
+          getRadius: 160000,
+          radiusMinPixels: 5,
+          radiusMaxPixels: 10,
+        });
+        deckOverlay.setProps({ layers: [arcLayer, ptLayer] });
       } else {
         deckOverlay.setProps({ layers: [] });
       }
@@ -470,12 +520,14 @@
         document.getElementById("mapDim")?.classList.toggle("active", state.mode === "analyze");
         if (state.mode === "analyze") {
           document.getElementById("layersSidebar")?.classList.remove("collapsed");
+        } else {
+          document.getElementById("layersSidebar")?.classList.add("collapsed");
         }
         refreshData();
       });
     });
 
-    // Stage switcher (Reserves / Mining / Processing / Trade) — automatically switches to Analyze mode so map reacts immediately
+    // Stage switcher (Reserves / Mining / Processing / Trade)
     document.querySelectorAll("[data-stage]").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.stage === state.stage);
       btn.addEventListener("click", () => {
@@ -483,8 +535,16 @@
         state.mode = "analyze";
         document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b.dataset.mode === "analyze"));
         document.getElementById("mapDim")?.classList.add("active");
+        document.getElementById("layersSidebar")?.classList.remove("collapsed");
         document.querySelectorAll("[data-stage]").forEach((b) => b.classList.toggle("active", b === btn));
+        if (state.stage === "trade") {
+          state.layers.add("trade");
+        } else {
+          state.layers.delete("trade");
+        }
+        document.querySelectorAll("[data-layer]").forEach((c) => { c.checked = state.layers.has(c.dataset.layer); });
         syncURL();
+        refreshMineralsList();
         refreshData();
       });
     });
@@ -586,9 +646,9 @@
       window.location.href = url;
     });
 
-    // Sidebar collapse & reopen (auto-collapse on narrow viewports <1024px)
+    // Sidebar collapse & reopen (collapsed by default in Explore mode so map stays wide open)
     const sidebarEl = document.getElementById("layersSidebar");
-    if (sidebarEl && window.innerWidth < 1024) {
+    if (sidebarEl && state.mode === "explore") {
       sidebarEl.classList.add("collapsed");
     }
     document.getElementById("collapseSidebarBtn")?.addEventListener("click", () => {
