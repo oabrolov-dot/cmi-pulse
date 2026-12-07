@@ -17,8 +17,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link href="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.css" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/tokens.css?v=20261201">
-  <link rel="stylesheet" href="/static/css/app.css?v=20261201">
+  <link rel="stylesheet" href="/static/css/tokens.css?v=20261207">
+  <link rel="stylesheet" href="/static/css/app.css?v=20261207">
   {% block head_extra %}{% endblock %}
 </head>
 <body data-lang="{{ lang }}" data-prefix="{{ prefix }}">
@@ -52,7 +52,6 @@
 
   {% block content %}{% endblock %}
 
-  {% if path_suffix != '/' %}
   <footer class="site-footer">
     <div>
       <div class="mono">© 2026 {{ t.footer_note }}</div>
@@ -68,7 +67,6 @@
       <a href="{{ prefix }}/manual">{{ t.manual }}</a>
     </div>
   </footer>
-  {% endif %}
 
   <!-- Hybrid Search Modal (Ctrl+K) -->
   <div class="modal-backdrop" id="searchModal" role="dialog" aria-modal="true" aria-label="Search">
@@ -92,8 +90,8 @@
     window.KVM_LANG = "{{ lang }}";
     window.KVM_PREFIX = "{{ prefix }}";
   </script>
-  <script src="/static/js/app.js?v=20261201"></script>
-  <script src="/static/js/charts.js?v=20261201"></script>
+  <script src="/static/js/app.js?v=20261207"></script>
+  <script src="/static/js/charts.js?v=20261207"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

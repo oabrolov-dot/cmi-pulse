@@ -171,18 +171,23 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   justify-content: center;
 }
 
-/* Map Fullscreen */
+/* Map hero container (allows smooth scrolling down to analytics sections below) */
 .map-shell {
-  position: fixed;
-  inset: 0;
+  position: relative;
+  width: 100%;
+  height: calc(100vh - 56px);
+  min-height: 600px;
+  margin-top: 56px;
   z-index: var(--z-map);
+  overflow: hidden;
+  border-bottom: 1px solid var(--border-subtle);
 }
 #map {
   width: 100%;
   height: 100%;
 }
 .map-dim-overlay {
-  position: fixed;
+  position: absolute;
   inset: 0;
   background: rgba(10, 14, 20, 0.42);
   pointer-events: none;
@@ -196,8 +201,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* Floating Dock (Mode + Stage Switcher) */
 .dock-wrap {
-  position: fixed;
-  top: 68px;
+  position: absolute;
+  top: 14px;
   left: 50%;
   transform: translateX(-50%);
   z-index: var(--z-dock);
@@ -239,13 +244,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   font-weight: 600;
 }
 
-/* Left Mineral Selector (280px) — positioned cleanly below dock */
+/* Left Mineral Selector (280px) — positioned cleanly below dock inside map-shell */
 .mineral-panel {
-  position: fixed;
-  top: 120px;
+  position: absolute;
+  top: 66px;
   left: 16px;
   width: 280px;
-  max-height: calc(100vh - 280px);
+  max-height: calc(100% - 210px);
   z-index: var(--z-sidebar);
   background: var(--bg-surface);
   backdrop-filter: blur(12px);
@@ -329,10 +334,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .cat-pgm { background: rgba(229,231,235,0.16); color: var(--min-pgm); border: 1px solid var(--min-pgm); }
 .cat-alloy { background: rgba(244,114,182,0.16); color: var(--min-alloy); border: 1px solid var(--min-alloy); }
 
-/* Right Layers Sidebar (340px) — positioned cleanly below dock */
+/* Right Layers Sidebar (340px) — positioned cleanly below dock inside map-shell */
 .layers-sidebar {
-  position: fixed;
-  top: 120px;
+  position: absolute;
+  top: 66px;
   right: 16px;
   bottom: 48px;
   width: 340px;
@@ -350,8 +355,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   transform: translateX(370px);
 }
 .layers-reopen-btn {
-  position: fixed;
-  top: 120px;
+  position: absolute;
+  top: 66px;
   right: 16px;
   z-index: var(--z-sidebar);
   display: none;
@@ -447,9 +452,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border-color: var(--accent);
 }
 
-/* Tour Panel (400px, bottom-left) */
+/* Tour Panel (400px, bottom-left inside map-shell) */
 .tour-panel {
-  position: fixed;
+  position: absolute;
   left: 16px;
   bottom: 130px;
   width: 400px;
@@ -477,9 +482,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   cursor: grab;
 }
 
-/* Legend (240px, bottom-left) */
+/* Legend (240px, bottom-left inside map-shell) */
 .legend-box {
-  position: fixed;
+  position: absolute;
   left: 16px;
   bottom: 48px;
   width: 240px;
@@ -499,9 +504,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   margin: 6px 0;
 }
 
-/* Bottom Bar (32px) */
+/* Bottom Bar inside map-shell (32px) */
 .bottombar {
-  position: fixed;
+  position: absolute;
   left: 0;
   right: 0;
   bottom: 0;

@@ -4,10 +4,9 @@
 <div class="map-shell">
   <div id="map"></div>
   <div class="map-dim-overlay" id="mapDim"></div>
-</div>
 
-<!-- Floating Dock: EXPLORE / ANALYZE + Stage Switcher (TZ Section 10) -->
-<div class="dock-wrap">
+  <!-- Floating Dock: EXPLORE / ANALYZE + Stage Switcher (TZ Section 10) -->
+  <div class="dock-wrap">
   <div class="pill-dock" role="group" aria-label="Map Mode">
     <button class="dock-seg active" data-mode="explore" type="button">{{ t.explore }}</button>
     <button class="dock-seg" data-mode="analyze" type="button">{{ t.analyze }}</button>
@@ -158,17 +157,81 @@
   </div>
 </div>
 
-<!-- Bottom Bar (32px) -->
+<!-- Bottom Bar inside map-shell (32px) -->
 <footer class="bottombar">
   <div class="bottom-links">
     <button id="openPulseBtn" type="button">{{ t.pulse_week }}</button>
     <button id="openToursBtn" type="button">{{ t.tours }}</button>
+    <a href="#homeAnalytics" style="color:var(--accent); font-family:var(--font-mono);">↓ {{ t.analyze }}</a>
     <a href="{{ prefix }}/manual" style="color:var(--text-secondary);">{{ t.manual }}</a>
   </div>
   <div class="mono">
     <span id="cursorCoords">28.00, 45.00</span> · <span>Data: {{ snapshot_date }}</span>
   </div>
 </footer>
+</div><!-- /.map-shell -->
+
+<!-- Scroll-down Analytics Sections (appear smoothly on scroll) -->
+<section id="homeAnalytics" class="page-container" style="margin-top:32px;">
+  <div class="card">
+    <div class="label-mono" style="color:var(--accent)">01 · {{ t.supply_chain_4_stages }}</div>
+    <h2 style="margin:6px 0 8px;">{{ t.brand_full }}</h2>
+    <p style="color:var(--text-secondary); margin:0 0 16px;">{{ t.about_intro }}</p>
+    <div class="chain-grid">
+      <div class="chain-col">
+        <div class="label-mono" style="color:var(--accent)">1 · {{ t.reserves }}</div>
+        <p style="font-size:13px; color:var(--text-secondary); margin:6px 0 0;">USGS MCS · {{ t.reserves_layer }}</p>
+      </div>
+      <div class="chain-col">
+        <div class="label-mono" style="color:var(--accent)">2 · {{ t.mining }}</div>
+        <p style="font-size:13px; color:var(--text-secondary); margin:6px 0 0;">USGS MCS · {{ t.mining_layer }}</p>
+      </div>
+      <div class="chain-col">
+        <div class="label-mono" style="color:var(--accent)">3 · {{ t.processing }}</div>
+        <p style="font-size:13px; color:var(--text-secondary); margin:6px 0 0;">IEA · {{ t.processing_layer }}</p>
+      </div>
+      <div class="chain-col">
+        <div class="label-mono" style="color:var(--accent)">4 · {{ t.trade }}</div>
+        <p style="font-size:13px; color:var(--text-secondary); margin:6px 0 0;">UN Comtrade / WTO · {{ t.trade_layer }}</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label-mono" style="color:var(--accent)">02 · REGIONAL BLOCS</div>
+    <h2 style="margin:6px 0 12px;">{{ t.reg_ca }} &amp; {{ t.reg_eu }}</h2>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:16px;">
+      <a class="kpi-card" href="{{ prefix }}/region/CA" style="color:var(--text-primary);">
+        <div class="label-mono" style="color:var(--accent)">CENTRAL ASIA · 5 COUNTRIES</div>
+        <div style="font-size:18px; font-weight:600; margin:6px 0;">{{ t.reg_ca }} →</div>
+        <div style="font-size:12px; color:var(--text-secondary);">UZB · KAZ · KGZ · TJK · TKM</div>
+      </a>
+      <a class="kpi-card" href="{{ prefix }}/region/EU" style="color:var(--text-primary);">
+        <div class="label-mono" style="color:var(--accent)">EUROPEAN UNION · 27 COUNTRIES</div>
+        <div style="font-size:18px; font-weight:600; margin:6px 0;">{{ t.reg_eu }} →</div>
+        <div style="font-size:12px; color:var(--text-secondary);">CRMA / SRM Aggregate Footprint</div>
+      </a>
+      <a class="kpi-card" href="{{ prefix }}/compare?a=CHN&b=COD" style="color:var(--text-primary);">
+        <div class="label-mono" style="color:var(--compare-b)">BILATERAL COMPARE</div>
+        <div style="font-size:18px; font-weight:600; margin:6px 0;">{{ t.compare }} →</div>
+        <div style="font-size:12px; color:var(--text-secondary);">{{ t.compare_chart_title }}</div>
+      </a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label-mono" style="color:var(--accent)">03 · {{ t.minerals_dir }} &amp; {{ t.countries_dir }}</div>
+    <h2 style="margin:6px 0 12px;">{{ t.official_sources }}</h2>
+    <div style="display:flex; gap:12px; flex-wrap:wrap;">
+      <a class="btn btn-primary" href="{{ prefix }}/minerals">{{ t.minerals_dir }} (55)</a>
+      <a class="btn" href="{{ prefix }}/countries">{{ t.countries_dir }} (176)</a>
+      <a class="btn" href="{{ prefix }}/mineral/lithium">Lithium (Li)</a>
+      <a class="btn" href="{{ prefix }}/mineral/cobalt">Cobalt (Co)</a>
+      <a class="btn" href="{{ prefix }}/country/UZB">UZB</a>
+      <a class="btn" href="{{ prefix }}/country/KAZ">KAZ</a>
+    </div>
+  </div>
+</section>
 
 <!-- Weekly Pulse Modal -->
 <div class="modal-backdrop" id="pulseModal" role="dialog" aria-modal="true">
@@ -183,5 +246,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/map-dashboard.js?v=20261201"></script>
+<script src="/static/js/map-dashboard.js?v=20261207"></script>
 {% endblock %}

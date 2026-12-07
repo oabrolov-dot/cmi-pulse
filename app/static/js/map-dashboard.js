@@ -97,6 +97,7 @@
       zoom: zoom,
       minZoom: 1.5,
       maxZoom: 10,
+      scrollZoom: false,
       renderWorldCopies: false,
     });
 
