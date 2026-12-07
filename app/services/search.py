@@ -141,8 +141,51 @@ def hybrid_search(query: str, lang: str = "ru", lists: str = "", mode: str = "an
         exact_countries = []
         partial_countries = []
         combo_results = []
+        intent_results = []
         mineral_results = []
         site_results = []
+
+        # 0. Умные аналитические запросы (ChatOEC-style intents)
+        if any(k in q_norm for k in ("центральная азия", "central asia", "markaziy osiyo")):
+            intent_results.append({
+                "type": "region",
+                "id": "CA",
+                "title": {"en": "Central Asia (5 Countries) — Regional Profile", "ru": "Центральная Азия (5 стран) — Сводный профиль", "uz": "Markaziy Osiyo (5 mamlakat) — Hudud profili"}[lang],
+                "subtitle": "UZB · KAZ · KGZ · TJK · TKM",
+                "url": f"{prefix}/region/CA",
+                "action_label": "Region",
+                "score": 0,
+                "importance": 100,
+            })
+        if q_norm in ("ес", "евросоюз", "eu", "european union", "yi"):
+            intent_results.append({
+                "type": "region",
+                "id": "EU",
+                "title": {"en": "European Union (27 Countries) — Regional Profile", "ru": "Европейский Союз (27 стран) — Сводный профиль", "uz": "Yevropa Ittifoqi (27 mamlakat) — Hudud profili"}[lang],
+                "subtitle": "27 EU Member States",
+                "url": f"{prefix}/region/EU",
+                "action_label": "Region",
+                "score": 0,
+                "importance": 100,
+            })
+        is_trade_intent = any(k in tokens for k in ("импорт", "экспорт", "торговля", "import", "export", "trade", "savdo"))
+        is_leader_intent = any(k in tokens for k in ("лидер", "топ", "leader", "top", "yetakchi"))
+        if is_trade_intent or is_leader_intent:
+            for t in tokens:
+                for m in minerals:
+                    sm = match_mineral(t, m)
+                    if sm is not None and sm <= 1:
+                        st_target = "trade" if is_trade_intent else "mining"
+                        intent_results.append({
+                            "type": "intent",
+                            "id": f"intent:{m['id']}:{st_target}",
+                            "title": f"{m[name_col]} — {('Trade' if lang=='en' else ('Торговля' if lang=='ru' else 'Savdo')) if is_trade_intent else ('Leaders' if lang=='en' else ('Лидеры' if lang=='ru' else 'Yetakchilar'))}",
+                            "subtitle": f"{m['symbol']} · Map Analyze",
+                            "url": f"{prefix}/?mineral={m['id']}&stage={st_target}&mode_ui=analyze",
+                            "action_label": "Analyze",
+                            "score": sm,
+                            "importance": 50,
+                        })
 
         # 1 & 3. Страны
         for c in countries:
@@ -244,7 +287,7 @@ def hybrid_search(query: str, lang: str = "ru", lists: str = "", mode: str = "an
         for grp in (exact_countries, combo_results, partial_countries, mineral_results, site_results):
             grp.sort(key=lambda x: (x["score"], -x["importance"], x["title"]))
 
-        results = exact_countries + combo_results + partial_countries + mineral_results + site_results
+        results = intent_results + exact_countries + combo_results + partial_countries + mineral_results + site_results
         if not results:
             conn.execute("INSERT INTO search_misses (query, lang) VALUES (?, ?)", (q_raw, lang))
             popular = sorted(countries, key=lambda c: importance.get(c["iso3"], 0), reverse=True)[:3]

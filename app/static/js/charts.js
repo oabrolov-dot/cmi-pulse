@@ -72,6 +72,89 @@ window.renderPriceChart = function (domId, prices) {
   return chart;
 };
 
+window.renderCountryTreemap = function (domId, stats, prefix) {
+  const el = document.getElementById(domId);
+  if (!el || !window.echarts) return;
+  const chart = echarts.init(el);
+  const catColors = {
+    battery: "#22D3EE",
+    ree: "#A78BFA",
+    base: "#F97316",
+    tech: "#FACC15",
+    pgm: "#E5E7EB",
+    alloy: "#F472B6",
+  };
+  const byMin = {};
+  (stats || []).forEach((s) => {
+    if (s.share_pct == null || s.share_pct <= 0) return;
+    const prev = byMin[s.mineral_id];
+    if (!prev || s.share_pct > prev.value) {
+      byMin[s.mineral_id] = {
+        name: `${s.mineral_name} (${s.symbol})`,
+        value: s.share_pct,
+        slug: s.slug,
+        stage: s.stage,
+        itemStyle: { color: catColors[s.category] || "#2DD4BF", borderColor: "#0A0E14", borderWidth: 2 },
+      };
+    }
+  });
+  const data = Object.values(byMin);
+  chart.setOption({
+    backgroundColor: "transparent",
+    tooltip: {
+      backgroundColor: "#1A2332",
+      borderColor: "#34465E",
+      textStyle: { color: "#E6EDF5", fontFamily: "JetBrains Mono", fontSize: 12 },
+      formatter: (p) => `${p.name}<br>World Share (${p.data.stage || ""}): <strong>${p.value}%</strong>`,
+    },
+    series: [{
+      type: "treemap",
+      roam: false,
+      breadcrumb: { show: false },
+      label: { show: true, color: "#0A0E14", fontWeight: 600, formatter: (p) => `${p.name}\n${p.value}%` },
+      data: data.length ? data : [{ name: "No data", value: 1, itemStyle: { color: "#1A2332" } }],
+    }],
+  });
+  chart.on("click", (p) => {
+    if (p.data && p.data.slug) {
+      window.location.href = `${prefix || ""}/mineral/${p.data.slug}`;
+    }
+  });
+  window.addEventListener("resize", () => chart.resize());
+  return chart;
+};
+
+window.renderHistoryChart = function (domId, history) {
+  const el = document.getElementById(domId);
+  if (!el || !window.echarts || !history || !history.length) return;
+  const chart = echarts.init(el);
+  const years = Array.from(new Set(history.map((h) => h.year))).sort();
+  const topCountries = Array.from(new Set(history.filter((h) => h.year === years[years.length - 1]).slice(0, 5).map((h) => h.country_name)));
+  const palette = ["#2DD4BF", "#A78BFA", "#F5A524", "#22D3EE", "#F472B6"];
+  const series = topCountries.map((cname, idx) => ({
+    name: cname,
+    type: "line",
+    smooth: true,
+    data: years.map((y) => {
+      const found = history.find((h) => h.year === y && h.country_name === cname);
+      return found ? found.share_pct : null;
+    }),
+    lineStyle: { width: 2.5, color: palette[idx % palette.length] },
+    itemStyle: { color: palette[idx % palette.length] },
+  }));
+  chart.setOption({
+    backgroundColor: "transparent",
+    tooltip: { trigger: "axis", backgroundColor: "#1A2332", borderColor: "#34465E", textStyle: { color: "#E6EDF5", fontFamily: "JetBrains Mono", fontSize: 12 } },
+    legend: { data: topCountries, textStyle: { color: "#E6EDF5", fontSize: 11 }, top: 0 },
+    grid: { left: 48, right: 20, top: 36, bottom: 28 },
+    xAxis: { type: "category", data: years, axisLabel: { color: "#8B9BB0" }, axisLine: { lineStyle: { color: "#243042" } } },
+    yAxis: { type: "value", axisLabel: { color: "#8B9BB0", formatter: "{value}%" }, splitLine: { lineStyle: { color: "#243042" } } },
+    series,
+  });
+  window.addEventListener("resize", () => chart.resize());
+  return chart;
+};
+
 window.renderButterflyChart = function (domId, rows, nameA, nameB, stageFilter = "mining") {
   const el = document.getElementById(domId);
   if (!el || !window.echarts) return;

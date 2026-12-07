@@ -12,7 +12,7 @@ from pathlib import Path
 
 from app.db import db_session
 from app.i18n import get_translations
-from app.services.stats import compare_countries, get_country_profile, get_mineral_profile, list_minerals
+from app.services.stats import compare_countries, get_country_profile, get_mineral_profile, get_region_profile, list_minerals
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -105,6 +105,15 @@ def _register_lang_routes(lang: str, prefix: str):
         ctx["lists"] = lists
         ctx["mode"] = mode
         return templates.TemplateResponse(request, "compare.html", ctx)
+
+    @router.get(f"{prefix}/region/{{code}}", response_class=HTMLResponse)
+    def page_region(request: Request, code: str):
+        region = get_region_profile(code, lang=lang)
+        if not region:
+            raise HTTPException(status_code=404, detail="Region not found")
+        ctx = _ctx(request, lang, f"/region/{region['code']}", f"{region['title']} — CMI")
+        ctx["region"] = region
+        return templates.TemplateResponse(request, "region.html", ctx)
 
     @router.get(f"{prefix}/minerals", response_class=HTMLResponse)
     def page_minerals(request: Request, lists: str = "", mode: str = "any"):

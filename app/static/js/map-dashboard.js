@@ -12,6 +12,9 @@
     lists: params.get("lists") ? params.get("lists").split(",").filter(Boolean) : [],
     listMode: params.get("mode") || "any",
     basemap: "dark",
+    year: parseInt(params.get("year") || "2025", 10),
+    tradeForm: "all",
+    tradeFlow: "export",
     layers: new Set((params.get("layers") || "deposits").split(",").filter(Boolean)),
     tourId: null,
     tourStop: 0,
@@ -350,8 +353,12 @@
   }
 
   async function refreshData() {
+    // Show/hide Trade Controls (Export/Import & Ore/Concentrate/Chemical/Metal)
+    const trCtrl = document.getElementById("tradeControlsBox");
+    if (trCtrl) trCtrl.style.display = state.stage === "trade" ? "block" : "none";
+
     // Update Choropleth stats, Legend, and TOP-5 Summary Card immediately
-    const stRes = await fetch(`/api/stats?mineral=${encodeURIComponent(state.mineral)}&stage=${state.stage}&lang=${lang}`);
+    const stRes = await fetch(`/api/stats?mineral=${encodeURIComponent(state.mineral)}&stage=${state.stage}&year=${state.year}&lang=${lang}`);
     const stData = await stRes.json();
     const byIso = {};
     (stData.items || []).forEach((it) => { byIso[it.country_iso3] = it; });
@@ -367,7 +374,7 @@
       const mName = (window._mineralNamesMap || {})[state.mineral] || state.mineral.toUpperCase();
       const mSlug = (window._mineralSlugsMap || {})[state.mineral] || state.mineral;
       if (state.stage === "trade") {
-        const trRes2 = await fetch(`/api/trade?mineral=${encodeURIComponent(state.mineral)}&lang=${lang}`);
+        const trRes2 = await fetch(`/api/trade?mineral=${encodeURIComponent(state.mineral)}&lang=${lang}&stage_form=${state.tradeForm}&flow=${state.tradeFlow}`);
         const trData2 = await trRes2.json();
         const flows = (trData2.flows || []).slice(0, 5);
         if (!flows.length) {
@@ -475,7 +482,7 @@
     // 3. Trade Arcs + Endpoint Markers via deck.gl
     if (deckOverlay) {
       if (state.layers.has("trade") || (state.mode === "analyze" && state.stage === "trade")) {
-        const trRes = await fetch(`/api/trade?mineral=${encodeURIComponent(state.mineral)}&lang=${lang}`);
+        const trRes = await fetch(`/api/trade?mineral=${encodeURIComponent(state.mineral)}&lang=${lang}&stage_form=${state.tradeForm}&flow=${state.tradeFlow}`);
         const trData = await trRes.json();
         const flows = trData.flows || [];
         const arcLayer = new deck.ArcLayer({
@@ -544,6 +551,37 @@
         document.querySelectorAll("[data-layer]").forEach((c) => { c.checked = state.layers.has(c.dataset.layer); });
         syncURL();
         refreshMineralsList();
+        refreshData();
+      });
+    });
+
+    // Year slider (2015-2025) & Trade flow/form filters
+    const ySlider = document.getElementById("yearSlider");
+    const yLabel = document.getElementById("activeYearLabel");
+    if (ySlider) {
+      ySlider.value = state.year;
+      if (yLabel) yLabel.textContent = state.year;
+      ySlider.addEventListener("input", () => {
+        state.year = parseInt(ySlider.value, 10);
+        if (yLabel) yLabel.textContent = state.year;
+      });
+      ySlider.addEventListener("change", () => {
+        state.mode = "analyze";
+        document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b.dataset.mode === "analyze"));
+        refreshData();
+      });
+    }
+    document.querySelectorAll("[data-map-flow]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-map-flow]").forEach((b) => b.classList.toggle("active", b === btn));
+        state.tradeFlow = btn.dataset.mapFlow;
+        refreshData();
+      });
+    });
+    document.querySelectorAll("[data-map-form]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-map-form]").forEach((b) => b.classList.toggle("active", b === btn));
+        state.tradeForm = btn.dataset.mapForm;
         refreshData();
       });
     });

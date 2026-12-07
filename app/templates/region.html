@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block content %}
+<main class="page-container">
+  <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
+    <div>
+      <div class="label-mono" style="color:var(--accent)">REGIONAL BLOC · {{ region.code }}</div>
+      <h1 style="margin:4px 0 0; font-size:28px;">{{ region.title }}</h1>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <a class="btn" href="{{ prefix }}/region/{{ 'EU' if region.code == 'CA' else 'CA' }}">
+        {{ t.reg_eu if region.code == 'CA' else t.reg_ca }}
+      </a>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="label-mono" style="color:var(--text-secondary)">{{ t.countries_dir }}</div>
+      <div class="kpi-val">{{ region.members | length }}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="label-mono" style="color:var(--text-secondary)">{{ t.deposits_mines }}</div>
+      <div class="kpi-val">{{ region.deposits_count }}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="label-mono" style="color:var(--text-secondary)">{{ t.facilities_layer }}</div>
+      <div class="kpi-val">{{ region.facilities_count }}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="label-mono" style="color:var(--text-secondary)">{{ t.export_view }} (USD)</div>
+      <div class="kpi-val" style="color:var(--accent)">${{ "{:,.0f}".format(region.total_export_usd / 1000000) }}M</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0;">{{ t.countries_dir }}</h2>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      {% for m in region.members %}
+        <a class="chip" href="{{ prefix }}/country/{{ m.iso3 }}">{{ m.name }} (<span class="notranslate" translate="no">{{ m.iso3 }}</span>)</a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0;">{{ t.country_treemap_title }}</h2>
+    <div id="regionTreemap" style="height:300px; margin-bottom:20px;"></div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{{ t.mineral_col }}</th><th>{{ t.stage_col }}</th><th>{{ t.year_col }}</th><th>{{ t.value_col }}</th><th>{{ t.world_share_col }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in region.stats %}
+        <tr>
+          <td><a href="{{ prefix }}/mineral/{{ s.slug }}">{{ s.mineral_name }} (<span class="notranslate" translate="no">{{ s.symbol }}</span>)</a></td>
+          <td class="label-mono">{{ s.stage }}</td>
+          <td class="mono">{{ s.year }}</td>
+          <td class="mono">{{ "{:,.0f}".format(s.value) }} {{ s.unit }}</td>
+          <td class="mono" style="color:var(--accent);">{{ "%.1f"|format(s.share_pct) }}%</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const regStats = {{ region.stats | tojson }};
+  document.addEventListener("DOMContentLoaded", () => {
+    window.renderCountryTreemap("regionTreemap", regStats, window.KVM_PREFIX || "");
+  });
+</script>
+{% endblock %}

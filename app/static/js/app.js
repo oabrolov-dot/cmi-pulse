@@ -142,4 +142,27 @@
       closeSearch();
     }
   });
+
+  // Scroll-reveal observer for .card and .reveal-section blocks
+  document.addEventListener("DOMContentLoaded", () => {
+    const sections = document.querySelectorAll(".page-container .card, .page-container .kpi-grid, .reveal-section");
+    if (!sections.length) return;
+    if (!("IntersectionObserver" in window)) {
+      sections.forEach((s) => s.classList.add("visible"));
+      return;
+    }
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("visible");
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08 });
+    sections.forEach((s, idx) => {
+      s.classList.add("reveal-section");
+      if (idx < 2) s.classList.add("visible");
+      else io.observe(s);
+    });
+  });
 })();

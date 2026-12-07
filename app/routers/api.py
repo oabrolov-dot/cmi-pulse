@@ -17,6 +17,7 @@ from app.services.stats import (
     get_choropleth_stats,
     get_country_profile,
     get_mineral_profile,
+    get_region_profile,
     list_minerals,
 )
 
@@ -99,23 +100,40 @@ def api_stats(
     return get_choropleth_stats(mineral, stage=stage, year=year, lang=lang)
 
 
-@router.get("/trade")
-def api_trade(request: Request, mineral: str = "co", year: int = 2024, lang: str = "ru"):
+@router.get("/regions/{code}")
+def api_region_profile(request: Request, code: str, lang: str = "ru"):
     _check_rate_limit(_api_hits, request.client.host if request.client else "local", API_RATE_LIMIT_PER_MIN, 60)
-    col = f"name_{lang}" if lang in ("en", "ru", "uz") else "name_ru"
+    data = get_region_profile(code, lang=lang)
+    if not data:
+        raise HTTPException(status_code=404, detail="Region not found")
+    return data
+
+
+@router.get("/trade")
+def api_trade(
+    request: Request,
+    mineral: str = "co",
+    year: int = 2024,
+    lang: str = "ru",
+    stage_form: str = "all",
+    flow: str = "export",
+):
+    _check_rate_limit(_api_hits, request.client.host if request.client else "local", API_RATE_LIMIT_PER_MIN, 60)
     with db_session() as conn:
-        rows = conn.execute(
-            """
+        sql = """
             SELECT t.*, c1.lat AS rep_lat, c1.lon AS rep_lon, c1.name_en AS rep_en, c1.name_ru AS rep_ru, c1.name_uz AS rep_uz,
                    c2.lat AS par_lat, c2.lon AS par_lon, c2.name_en AS par_en, c2.name_ru AS par_ru, c2.name_uz AS par_uz
             FROM trade_flows t
             JOIN countries c1 ON c1.iso3 = t.reporter_iso3
             JOIN countries c2 ON c2.iso3 = t.partner_iso3
             WHERE t.mineral_id = ? AND t.year = ?
-            ORDER BY t.value_usd DESC
-            """,
-            (mineral, year),
-        ).fetchall()
+        """
+        params: list = [mineral, year]
+        if stage_form and stage_form != "all":
+            sql += " AND t.stage_form = ?"
+            params.append(stage_form)
+        sql += " ORDER BY t.value_usd DESC"
+        rows = conn.execute(sql, params).fetchall()
         flows = []
         for r in rows:
             flows.append({
@@ -127,12 +145,13 @@ def api_trade(request: Request, mineral: str = "co", year: int = 2024, lang: str
                 "target_coords": [r["par_lon"], r["par_lat"]],
                 "hs_code": r["hs_code"],
                 "stage_form": r["stage_form"],
+                "flow_view": flow,
                 "value_usd": r["value_usd"],
                 "net_weight_t": r["net_weight_t"],
                 "element_weight_t": r["element_weight_t"],
                 "source": r["source"],
             })
-        return {"mineral": mineral, "year": year, "flows": flows}
+        return {"mineral": mineral, "year": year, "stage_form": stage_form, "flow": flow, "flows": flows}
 
 
 @router.get("/map-points")

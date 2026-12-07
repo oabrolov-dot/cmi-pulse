@@ -63,6 +63,28 @@ def test_qa_defects_fixed():
     assert 'translate="no"' in home_html
 
 
+def test_new_analytics_features():
+    # Region profiles (Central Asia & EU)
+    r_ca = client.get("/ru/region/CA")
+    r_eu = client.get("/ru/region/EU")
+    assert r_ca.status_code == 200 and "UZB" in r_ca.text
+    assert r_eu.status_code == 200 and "DEU" in r_eu.text
+
+    # Mineral HHI, historical trend & buyer dependency simulator
+    li_prof = client.get("/api/minerals/lithium?lang=ru").json()
+    assert li_prof["mineral"]["hhi_mining"] is not None
+    assert len(li_prof["history"]) >= 10
+    assert len(li_prof["buyer_dependencies"]) >= 1
+
+    # Trade form filter
+    co_ore = client.get("/api/trade?mineral=co&stage_form=ore").json()["flows"]
+    assert all(f["stage_form"] == "ore" for f in co_ore)
+
+    # Smart search intent
+    s_ca = client.get("/api/search?q=центральная азия&lang=ru").json()["results"]
+    assert s_ca and s_ca[0]["type"] == "region" and s_ca[0]["id"] == "CA"
+
+
 def test_admin_auth_and_overview():
     r_unauth = client.get("/api/admin/overview")
     assert r_unauth.status_code == 401

@@ -577,6 +577,20 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   100% { transform: translate3d(24px, 24px, 0); }
 }
 
+/* Scroll-reveal animation on content pages */
+.reveal-section {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.45s var(--ease), transform 0.45s var(--ease);
+}
+.reveal-section.visible {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal-section { opacity: 1; transform: none; transition: none; }
+}
+
 .page-container {
   position: relative;
   z-index: 1;
@@ -759,5 +773,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .bottombar { display: none; }
   .legend-box { left: 8px; bottom: 72px; width: 180px; }
   .chain-grid { grid-template-columns: 1fr; }
-  .page-container { padding: 0 16px; }
+  /* Scroll-reveal animation on content pages */
+.reveal-section {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.45s var(--ease), transform 0.45s var(--ease);
+}
+.reveal-section.visible {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal-section { opacity: 1; transform: none; transition: none; }
+}
+
+.page-container { padding: 0 16px; }
 }

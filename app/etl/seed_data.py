@@ -467,6 +467,46 @@ STAGE_DATASETS = [
     ("sr", "mining", 2025, "t", "USGS MCS", 400000, [
         ("ESP", 140000, None), ("IRN", 110000, None), ("CHN", 80000, None), ("MEX", 45000, None),
     ]),
+    # Историческая динамика USGS MCS / IEA (2015-2022) для ключевых минералов (слайдер годов)
+    ("li", "mining", 2015, "t", "USGS MCS", 31500, [
+        ("AUS", 14100, None), ("CHL", 10500, None), ("ARG", 3600, None), ("CHN", 2000, None), ("USA", "W", None),
+    ]),
+    ("li", "mining", 2020, "t", "USGS MCS", 82500, [
+        ("AUS", 39700, None), ("CHL", 21500, None), ("CHN", 13300, None), ("ARG", 5900, None), ("BRA", 1420, None), ("USA", "W", None),
+    ]),
+    ("li", "mining", 2022, "t", "USGS MCS", 130000, [
+        ("AUS", 61000, None), ("CHL", 39000, None), ("CHN", 19000, None), ("ARG", 6200, None), ("BRA", 2200, None), ("USA", "W", None),
+    ]),
+    ("ni", "mining", 2015, "t", "USGS MCS", 2280000, [
+        ("PHL", 554000, None), ("RUS", 261000, None), ("CAN", 235000, None), ("AUS", 222000, None), ("IDN", 130000, None), ("CHN", 95000, None),
+    ]),
+    ("ni", "mining", 2020, "t", "USGS MCS", 2510000, [
+        ("IDN", 771000, None), ("PHL", 334000, None), ("RUS", 283000, None), ("AUS", 169000, None), ("CAN", 167000, None), ("CHN", 120000, None),
+    ]),
+    ("ni", "mining", 2022, "t", "USGS MCS", 3300000, [
+        ("IDN", 1600000, None), ("PHL", 330000, None), ("RUS", 220000, None), ("AUS", 160000, None), ("CAN", 130000, None), ("CHN", 110000, None),
+    ]),
+    ("co", "mining", 2015, "t", "USGS MCS", 126000, [
+        ("COD", 63000, None), ("CHN", 7700, None), ("CAN", 6900, None), ("RUS", 6200, None), ("AUS", 6000, None),
+    ]),
+    ("co", "mining", 2020, "t", "USGS MCS", 142000, [
+        ("COD", 98000, None), ("RUS", 9000, None), ("AUS", 5600, None), ("PHL", 4500, None), ("CAN", 3700, None),
+    ]),
+    ("co", "mining", 2022, "t", "USGS MCS", 190000, [
+        ("COD", 130000, None), ("IDN", 10000, None), ("RUS", 8900, None), ("AUS", 5900, None), ("CAN", 3900, None),
+    ]),
+    ("cu", "mining", 2015, "t", "USGS MCS", 19100000, [
+        ("CHL", 5760000, None), ("CHN", 1710000, None), ("PER", 1700000, None), ("USA", 1380000, None), ("COD", 1020000, None), ("AUS", 971000, None), ("KAZ", 470000, None), ("UZB", 100000, None),
+    ]),
+    ("cu", "mining", 2020, "t", "USGS MCS", 20600000, [
+        ("CHL", 5730000, None), ("PER", 2150000, None), ("CHN", 1720000, None), ("COD", 1600000, None), ("USA", 1200000, None), ("AUS", 885000, None), ("KAZ", 550000, None), ("UZB", 135000, None),
+    ]),
+    ("ree", "mining", 2015, "t REO", "USGS MCS", 130000, [
+        ("CHN", 105000, None), ("AUS", 12000, None), ("USA", 5900, None), ("IND", 2900, None), ("RUS", 2800, None),
+    ]),
+    ("ree", "mining", 2020, "t REO", "USGS MCS", 240000, [
+        ("CHN", 140000, None), ("USA", 39000, None), ("MMR", 31000, None), ("AUS", 21000, None), ("RUS", 2700, None),
+    ]),
 ]
 
 # Для недостающих этапов НЕ ставим фейковую заглушку "CHN 70%" — ставим явный статус NA («Нет данных»),
@@ -713,7 +753,10 @@ def seed_all(force: bool = False) -> None:
             # РЗМ и Галлий
             ("ree", "284690", "chemical", "CHN", "JPN", "export", 2024, 610000000, 18200, 15470),
             ("ree", "284690", "chemical", "CHN", "USA", "export", 2024, 420000000, 12800, 10880),
+            ("ree", "284690", "chemical", "CHN", "DEU", "export", 2024, 280000000, 8400, 7140),
             ("ga", "811292", "metal", "CHN", "JPN", "export", 2024, 95000000, 180, 180),
+            ("ga", "811292", "metal", "CHN", "DEU", "export", 2024, 42000000, 78, 78),
+            ("ga", "811292", "metal", "CHN", "USA", "export", 2024, 31000000, 58, 58),
         ]
         for mid, hs, form, rep, par, flow, yr, usd, net_t, elem_t in trades:
             conn.execute(

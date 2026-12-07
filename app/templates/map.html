@@ -56,7 +56,26 @@
   <div class="sidebar-body">
     <!-- Selected Mineral Summary Card (D-12) -->
     <div id="mineralSummaryCard" style="background:var(--bg-elevated); border:1px solid var(--border-subtle); border-radius:8px; padding:10px 12px; margin-bottom:12px;">
-      <div class="label-mono" style="color:var(--accent)">TOP-5</div>
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span class="label-mono" style="color:var(--accent)">TOP-5</span>
+        <span class="mono" id="activeYearLabel" style="font-size:11px; color:var(--text-secondary);">2025</span>
+      </div>
+      <div style="margin:6px 0 8px; display:flex; align-items:center; gap:8px;">
+        <input id="yearSlider" type="range" min="2015" max="2025" step="1" value="2025" style="flex:1; accent-color:var(--accent);">
+      </div>
+      <div id="tradeControlsBox" style="display:none; margin-bottom:8px;">
+        <div class="list-chips" style="margin-bottom:6px;">
+          <button class="chip active" data-map-flow="export" type="button">{{ t.export_view }}</button>
+          <button class="chip" data-map-flow="import" type="button">{{ t.import_view }}</button>
+        </div>
+        <div class="list-chips">
+          <button class="chip active" data-map-form="all" type="button">{{ t.form_all }}</button>
+          <button class="chip" data-map-form="ore" type="button">{{ t.form_ore }}</button>
+          <button class="chip" data-map-form="concentrate" type="button">{{ t.form_concentrate }}</button>
+          <button class="chip" data-map-form="chemical" type="button">{{ t.form_chemical }}</button>
+          <button class="chip" data-map-form="metal" type="button">{{ t.form_metal }}</button>
+        </div>
+      </div>
       <div id="mineralSummaryBody" style="font-size:12px; color:var(--text-secondary); margin-top:4px;">—</div>
     </div>
     <div class="label-mono layer-group-title">{{ t.reserves }} & {{ t.mining }}</div>

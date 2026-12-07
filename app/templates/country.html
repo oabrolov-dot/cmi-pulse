@@ -8,45 +8,87 @@
       <h1 style="margin:4px 0 0; font-size:28px;">{{ c.name }}</h1>
     </div>
     <div style="display:flex; gap:10px;">
-      <a class="btn" href="{{ prefix }}/compare?a={{ c.iso3 }}&b=CHN">{{ t.compare }}</a>
+      <a class="btn" href="{{ prefix }}/compare?a={{ c.iso3 }}&b={{ 'COD' if c.iso3 == 'CHN' else 'CHN' }}">{{ t.compare }}</a>
       <a class="btn btn-primary" href="/api/export.xlsx?page=country&lang={{ lang }}&country={{ c.iso3 }}">⬇ {{ t.download_xlsx }}</a>
     </div>
   </div>
 
+  <!-- Treemap + Chart/Table/Cite Toggle -->
   <div class="card">
-    <h2 style="margin-top:0;">{{ t.supply_chain_footprint }}</h2>
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>{{ t.mineral_col }}</th><th>{{ t.stage_col }}</th><th>{{ t.year_col }}</th><th>{{ t.value_col }}</th><th>{{ t.world_share_col }}</th><th>{{ t.source_label }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for s in profile.stats %}
-        <tr>
-          <td><a href="{{ prefix }}/mineral/{{ s.slug }}">{{ s.mineral_name }} ({{ s.symbol }})</a></td>
-          <td class="label-mono">{{ s.stage }}</td>
-          <td class="mono">{{ s.year }}</td>
-          <td class="mono" title="Original: {{ s.original_value }} {{ s.original_unit }}">
-            {% if s.status == 'withheld' %}
-              <span class="status-withheld" title="{{ t.withheld_tooltip }}">Withheld</span>
-            {% elif s.status == 'na' %}
-              <span class="status-na">{{ t.na }}</span>
-            {% elif s.status == 'below' %}
-              &lt; {{ s.threshold_value }} {{ s.unit }}
-            {% elif s.status == 'estimated' %}
-              {{ "{:,.0f}".format(s.value or 0) }}e {{ s.unit }}
-            {% else %}
-              {{ "{:,.0f}".format(s.value or 0) }} {{ s.unit }}
-            {% endif %}
-          </td>
-          <td class="mono">{{ (s.share_pct ~ '%') if s.share_pct is not none else '—' }}</td>
-          <td style="color:var(--text-secondary);">{{ s.source }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:12px;">
+      <h2 style="margin:0; font-size:20px;">{{ t.country_treemap_title }}</h2>
+      <div class="pill-dock" style="height:34px;">
+        <button class="dock-seg active" id="cViewChartBtn" type="button" style="height:26px;">{{ t.view_chart }}</button>
+        <button class="dock-seg" id="cViewTableBtn" type="button" style="height:26px;">{{ t.view_table }}</button>
+        <button class="dock-seg" id="cViewCiteBtn" type="button" style="height:26px;">{{ t.view_cite }}</button>
+      </div>
+    </div>
+
+    <div id="countryTreemap" style="height:300px;"></div>
+
+    <div id="countryTableWrap" style="display:none; overflow-x:auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{{ t.mineral_col }}</th><th>{{ t.stage_col }}</th><th>{{ t.year_col }}</th><th>{{ t.value_col }}</th><th>{{ t.world_share_col }}</th><th>{{ t.source_label }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in profile.stats %}
+          <tr>
+            <td><a href="{{ prefix }}/mineral/{{ s.slug }}">{{ s.mineral_name }} (<span class="notranslate" translate="no">{{ s.symbol }}</span>)</a></td>
+            <td class="label-mono">{{ s.stage }}</td>
+            <td class="mono">{{ s.year }}</td>
+            <td class="mono" title="Original: {{ s.original_value }} {{ s.original_unit }}">
+              {% if s.status == 'withheld' %}
+                <span class="status-withheld" title="{{ t.withheld_tooltip }}">Withheld</span>
+              {% elif s.status == 'na' %}
+                <span class="status-na">{{ t.na }}</span>
+              {% elif s.status == 'below' %}
+                &lt; {{ s.threshold_value }} {{ s.unit }}
+              {% elif s.status == 'estimated' %}
+                {{ "{:,.0f}".format(s.value or 0) }}e {{ s.unit }}
+              {% else %}
+                {{ "{:,.0f}".format(s.value or 0) }} {{ s.unit }}
+              {% endif %}
+            </td>
+            <td class="mono">{{ ("%.1f"|format(s.share_pct) ~ '%') if s.share_pct is not none else '—' }}</td>
+            <td style="color:var(--text-secondary);">{{ s.source }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div id="countryCiteWrap" style="display:none; padding:12px; background:var(--bg-base); border:1px solid var(--border-subtle); border-radius:8px;">
+      <div class="label-mono" style="color:var(--accent); margin-bottom:6px;">APA / Citation</div>
+      <code id="countryCiteText" style="font-size:12px; color:var(--text-primary); display:block; margin-bottom:10px;">
+        CMI (Critical Minerals Intelligence). (2026). {{ c.name }} ({{ c.iso3 }}) Critical Minerals Supply Chain Profile. Data sources: USGS MCS, IEA, UN Comtrade. Retrieved from {{ request.url }}
+      </code>
+      <button class="btn" id="copyCountryCiteBtn" type="button">{{ t.share_link }}</button>
+    </div>
   </div>
+
+  <!-- Next-Stage Refining Potential ("Следующий передел") -->
+  {% if profile.next_stage_potential %}
+  <div class="card" style="border-left:3px solid var(--accent);">
+    <h3 style="margin-top:0;">{{ t.next_stage_title }}</h3>
+    <p style="font-size:13px; color:var(--text-secondary); margin-top:0;">{{ t.next_stage_desc }}</p>
+    <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:12px;">
+      {% for item in profile.next_stage_potential %}
+      <a class="kpi-card" href="{{ prefix }}/mineral/{{ item.slug }}" style="color:var(--text-primary);">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>{{ item.mineral_name }}</strong>
+          <span class="chip notranslate" translate="no">{{ item.symbol }}</span>
+        </div>
+        <div class="mono" style="font-size:12px; color:var(--text-secondary); margin-top:6px;">
+          {{ t.mining }}: <strong style="color:var(--accent)">{{ "%.1f"|format(item.mining_share) }}%</strong> → {{ t.processing }}: <strong>{{ "%.1f"|format(item.processing_share) }}%</strong>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
 
   <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:20px;">
     <div class="card">
@@ -77,4 +119,36 @@
     </div>
   </div>
 </main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const countryStats = {{ profile.stats | tojson }};
+  document.addEventListener("DOMContentLoaded", () => {
+    window.renderCountryTreemap("countryTreemap", countryStats, window.KVM_PREFIX || "");
+
+    const cBtn = document.getElementById("cViewChartBtn");
+    const tBtn = document.getElementById("cViewTableBtn");
+    const citeBtn = document.getElementById("cViewCiteBtn");
+    const treeEl = document.getElementById("countryTreemap");
+    const tblEl = document.getElementById("countryTableWrap");
+    const citeEl = document.getElementById("countryCiteWrap");
+
+    function setTab(mode) {
+      cBtn.classList.toggle("active", mode === "chart");
+      tBtn.classList.toggle("active", mode === "table");
+      citeBtn.classList.toggle("active", mode === "cite");
+      treeEl.style.display = mode === "chart" ? "block" : "none";
+      tblEl.style.display = mode === "table" ? "block" : "none";
+      citeEl.style.display = mode === "cite" ? "block" : "none";
+    }
+    cBtn?.addEventListener("click", () => setTab("chart"));
+    tBtn?.addEventListener("click", () => setTab("table"));
+    citeBtn?.addEventListener("click", () => setTab("cite"));
+    document.getElementById("copyCountryCiteBtn")?.addEventListener("click", async () => {
+      await navigator.clipboard?.writeText(document.getElementById("countryCiteText").textContent.trim());
+      window.showToast(window.KVM_I18N.link_copied || "Copied");
+    });
+  });
+</script>
 {% endblock %}

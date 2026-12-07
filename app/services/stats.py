@@ -179,6 +179,14 @@ def get_choropleth_stats(mineral_id: str, stage: str = "mining", year: Optional[
                 (mineral_id, stage),
             ).fetchone()
             year = yr_row["y"] if yr_row and yr_row["y"] else 2025
+        else:
+            # Если точный год отсутствует в базе, берём ближайший доступный не старше запрошенного
+            yr_row = conn.execute(
+                "SELECT MAX(year) AS y FROM stage_stats WHERE mineral_id = ? AND stage = ? AND year <= ?",
+                (mineral_id, stage, year),
+            ).fetchone()
+            if yr_row and yr_row["y"]:
+                year = yr_row["y"]
 
         rows = conn.execute(
             """
@@ -266,6 +274,53 @@ def get_mineral_profile(slug: str, lang: str = "ru") -> Optional[Dict[str, Any]]
         with_weight = sum(1 for r in trade_rows if r["net_weight_t"] is not None)
         weight_completeness = round((with_weight / total_t) * 100) if total_t else 100
 
+        # Индекс концентрации (HHI, 0-100) для добычи и переработки
+        def _calc_hhi(st_items):
+            shares = [float(x["share_pct"]) for x in st_items if x.get("share_pct") is not None and x["status"] in ("ok", "estimated", "zero")]
+            if not shares:
+                return None
+            hhi = sum(s * s for s in shares) / 100.0
+            score = round(min(100.0, hhi), 1)
+            level = "critical" if score >= 60 else ("high" if score >= 35 else ("moderate" if score >= 18 else "low"))
+            return {"score": score, "level": level}
+
+        hhi_mining = _calc_hhi(stages["mining"]["items"])
+        hhi_processing = _calc_hhi(stages["processing"]["items"])
+
+        # Симулятор зависимости покупателей: доля каждого экспортёра в импорте партнёра
+        partner_totals: Dict[str, float] = {}
+        for r in trade_rows:
+            partner_totals[r["partner_iso3"]] = partner_totals.get(r["partner_iso3"], 0.0) + float(r["value_usd"] or 0.0)
+        buyer_dependencies = []
+        for r in trade_rows:
+            ptot = partner_totals.get(r["partner_iso3"], 0.0)
+            if ptot > 0:
+                dep_pct = round((float(r["value_usd"] or 0.0) / ptot) * 100.0, 1)
+                buyer_dependencies.append({
+                    "exporter_iso3": r["reporter_iso3"],
+                    "exporter_name": r[f"rep_{lang}"],
+                    "importer_iso3": r["partner_iso3"],
+                    "importer_name": r[f"par_{lang}"],
+                    "value_usd": r["value_usd"],
+                    "dependency_pct": dep_pct,
+                })
+
+        # Историческая динамика по годам (2015-2025)
+        hist_rows = conn.execute(
+            """
+            SELECT s.year, s.country_iso3, s.share_pct, c.name_en, c.name_ru, c.name_uz
+            FROM stage_stats s
+            JOIN countries c ON c.iso3 = s.country_iso3
+            WHERE s.mineral_id = ? AND s.stage = 'mining' AND s.share_pct IS NOT NULL
+            ORDER BY s.year ASC, s.share_pct DESC
+            """,
+            (mid,),
+        ).fetchall()
+        history = [
+            {"year": r["year"], "iso3": r["country_iso3"], "country_name": r[name_col], "share_pct": r["share_pct"]}
+            for r in hist_rows
+        ]
+
         return {
             "mineral": {
                 "id": mid,
@@ -279,8 +334,12 @@ def get_mineral_profile(slug: str, lang: str = "ru") -> Optional[Dict[str, Any]]
                 "description": m[f"description_{lang}"],
                 "risk_note": m[f"risk_note_{lang}"],
                 "badges": get_mineral_badges(conn, mid),
+                "hhi_mining": hhi_mining,
+                "hhi_processing": hhi_processing,
             },
             "stages": stages,
+            "history": history,
+            "buyer_dependencies": buyer_dependencies,
             "trade": {
                 "flows": [
                     {
@@ -346,6 +405,27 @@ def get_country_profile(iso3: str, lang: str = "ru", lists: str = "", mode: str 
         facilities = [dict(r) for r in conn.execute("SELECT * FROM facilities WHERE country_iso3 = ?", (c["iso3"],)).fetchall()]
         restrictions = [dict(r) for r in conn.execute("SELECT * FROM restrictions WHERE country_iso3 = ?", (c["iso3"],)).fetchall()]
 
+        # Потенциал переработки ("Следующий передел"): где добыча существенно выше переработки
+        by_min: Dict[str, Dict[str, Any]] = {}
+        for item in latest.values():
+            m_entry = by_min.setdefault(item["mineral_id"], {
+                "mineral_id": item["mineral_id"],
+                "slug": item["slug"],
+                "symbol": item["symbol"],
+                "mineral_name": item["mineral_name"],
+                "mining_share": 0.0,
+                "processing_share": 0.0,
+            })
+            if item["stage"] == "mining" and item["share_pct"]:
+                m_entry["mining_share"] = float(item["share_pct"])
+            elif item["stage"] == "processing" and item["share_pct"]:
+                m_entry["processing_share"] = float(item["share_pct"])
+        next_stage_potential = [
+            v for v in by_min.values()
+            if v["mining_share"] >= 0.5 and v["processing_share"] < (v["mining_share"] * 0.5)
+        ]
+        next_stage_potential.sort(key=lambda x: x["mining_share"], reverse=True)
+
         return {
             "country": {
                 "iso3": c["iso3"],
@@ -357,6 +437,7 @@ def get_country_profile(iso3: str, lang: str = "ru", lists: str = "", mode: str 
                 "lon": c["lon"],
             },
             "stats": list(latest.values()),
+            "next_stage_potential": next_stage_potential,
             "trade": [
                 {
                     **dict(r),
@@ -460,4 +541,76 @@ def compare_countries(
             "country_b": {"iso3": cb["iso3"], "name": cb[name_col], "lat": cb["lat"], "lon": cb["lon"]},
             "rows": stage_rows,
             "bilateral_trade": [{**dict(r), "mineral_name": r[name_col]} for r in bilateral],
+        }
+
+
+def get_region_profile(region_code: str, lang: str = "ru") -> Optional[Dict[str, Any]]:
+    """Сводный профиль региона целиком: Центральная Азия (CA) и Европейский Союз (EU)."""
+    code = region_code.upper()
+    if code not in ("CA", "EU"):
+        return None
+    name_col = f"name_{lang}" if lang in ("en", "ru", "uz") else "name_ru"
+    titles = {
+        "CA": {"en": "Central Asia (5 Countries)", "ru": "Центральная Азия (5 стран)", "uz": "Markaziy Osiyo (5 mamlakat)"},
+        "EU": {"en": "European Union (27 Countries)", "ru": "Европейский Союз (27 стран)", "uz": "Yevropa Ittifoqi (27 mamlakat)"},
+    }
+    region_filter = "Central Asia" if code == "CA" else "EU"
+    with db_session() as conn:
+        members = [dict(r) for r in conn.execute(
+            f"SELECT iso3, {name_col} as name FROM countries WHERE region = ? ORDER BY {name_col}",
+            (region_filter,),
+        ).fetchall()]
+        isos = [m["iso3"] for m in members]
+        if not isos:
+            return None
+        placeholders = ",".join("?" for _ in isos)
+
+        rows = conn.execute(
+            f"""
+            SELECT s.mineral_id, s.stage, MAX(s.year) as yr, SUM(COALESCE(s.value, 0)) as total_val,
+                   SUM(COALESCE(s.share_pct, 0)) as total_share, s.unit,
+                   m.slug, m.symbol, m.name_en, m.name_ru, m.name_uz, m.category
+            FROM stage_stats s
+            JOIN minerals m ON m.id = s.mineral_id
+            WHERE s.country_iso3 IN ({placeholders})
+              AND s.status IN ('ok', 'estimated', 'zero')
+              AND s.year = (SELECT MAX(s2.year) FROM stage_stats s2 WHERE s2.mineral_id=s.mineral_id AND s2.stage=s.stage)
+            GROUP BY s.mineral_id, s.stage
+            ORDER BY total_share DESC
+            """,
+            isos,
+        ).fetchall()
+
+        agg_minerals = [
+            {
+                "mineral_id": r["mineral_id"],
+                "slug": r["slug"],
+                "symbol": r["symbol"],
+                "mineral_name": r[name_col],
+                "category": r["category"],
+                "stage": r["stage"],
+                "year": r["yr"],
+                "value": round(r["total_val"], 2),
+                "unit": r["unit"],
+                "share_pct": round(min(100.0, r["total_share"]), 2),
+            }
+            for r in rows
+            if r["total_share"] > 0
+        ]
+
+        deposits_cnt = conn.execute(f"SELECT COUNT(*) FROM deposits WHERE country_iso3 IN ({placeholders})", isos).fetchone()[0]
+        facilities_cnt = conn.execute(f"SELECT COUNT(*) FROM facilities WHERE country_iso3 IN ({placeholders})", isos).fetchone()[0]
+        trade_usd = conn.execute(
+            f"SELECT COALESCE(SUM(value_usd), 0) FROM trade_flows WHERE reporter_iso3 IN ({placeholders}) AND flow='export'",
+            isos,
+        ).fetchone()[0]
+
+        return {
+            "code": code,
+            "title": titles[code][lang if lang in ("en", "ru", "uz") else "ru"],
+            "members": members,
+            "stats": agg_minerals,
+            "deposits_count": deposits_cnt,
+            "facilities_count": facilities_cnt,
+            "total_export_usd": round(float(trade_usd or 0), 0),
         }
