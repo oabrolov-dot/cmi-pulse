@@ -40,7 +40,24 @@ def _register_lang_routes(lang: str, prefix: str):
     @router.get(f"{prefix}/" if prefix else "/", response_class=HTMLResponse)
     def page_map(request: Request):
         t = get_translations(lang)
-        return templates.TemplateResponse(request, "map.html", _ctx(request, lang, "/", t["site_title"]))
+        ctx = _ctx(request, lang, "/", t["site_title"])
+        ctx["home_minerals"] = [m for m in list_minerals(lang=lang) if m.get("is_popular")][:18]
+        col = f"name_{lang}"
+        with db_session() as conn:
+            ctx["home_countries"] = [dict(r) for r in conn.execute(
+                f"""
+                SELECT c.iso3, c.{col} as name, c.region, c.is_ca,
+                       COUNT(DISTINCT CASE WHEN s.status IN ('ok','estimated','zero') THEN s.mineral_id END) as mineral_count
+                FROM countries c
+                LEFT JOIN stage_stats s ON s.country_iso3 = c.iso3
+                WHERE c.iso3 != 'ATA'
+                GROUP BY c.iso3
+                ORDER BY c.is_ca DESC, mineral_count DESC, c.{col}
+                LIMIT 16
+                """
+            ).fetchall()]
+        ctx["home_compare"] = compare_countries("CHN", "COD", mineral_id="all", lang=lang)
+        return templates.TemplateResponse(request, "map.html", ctx)
 
     @router.get(f"{prefix}/mineral/{{slug}}", response_class=HTMLResponse)
     def page_mineral(request: Request, slug: str):

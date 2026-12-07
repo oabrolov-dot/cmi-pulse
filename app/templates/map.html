@@ -171,11 +171,76 @@
 </footer>
 </div><!-- /.map-shell -->
 
-<!-- Scroll-down Analytics Sections (appear smoothly on scroll) -->
-<section id="homeAnalytics" class="page-container" style="margin-top:32px;">
-  <div class="card">
-    <div class="label-mono" style="color:var(--accent)">01 · {{ t.supply_chain_4_stages }}</div>
-    <h2 style="margin:6px 0 8px;">{{ t.brand_full }}</h2>
+<!-- Scroll-down Full Sections (Minerals -> Countries -> Compare -> About) -->
+<section id="sec-minerals" class="page-container" style="margin-top:40px;">
+  <div class="card" style="padding:28px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+      <div>
+        <div class="label-mono" style="color:var(--accent)">01 · {{ t.minerals_dir }}</div>
+        <h2 style="margin:4px 0 0; font-size:24px;">{{ t.group_popular }}</h2>
+      </div>
+      <a class="btn btn-primary" href="{{ prefix }}/minerals">{{ t.minerals_dir }} (55) →</a>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:12px;">
+      {% for m in home_minerals %}
+      <a class="kpi-card" href="{{ prefix }}/mineral/{{ m.slug }}" style="color:var(--text-primary);">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span class="sym-badge cat-{{ m.category }} notranslate" translate="no">{{ m.symbol }}</span>
+          <span class="mono" style="font-size:11px; color:var(--text-secondary);">
+            {{ m.top_country.name ~ ' · ' ~ ("%.1f"|format(m.top_country.share_pct)) ~ '%' if m.top_country else '' }}
+          </span>
+        </div>
+        <div style="font-weight:600; font-size:15px; margin-top:8px;">{{ m.name }}</div>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section id="sec-countries" class="page-container">
+  <div class="card" style="padding:28px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+      <div>
+        <div class="label-mono" style="color:var(--accent)">02 · {{ t.countries_dir }}</div>
+        <h2 style="margin:4px 0 0; font-size:24px;">{{ t.reg_ca }}, {{ t.reg_eu }} &amp; {{ t.countries_dir }}</h2>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a class="btn" href="{{ prefix }}/region/CA">{{ t.reg_ca }} (5) →</a>
+        <a class="btn" href="{{ prefix }}/region/EU">{{ t.reg_eu }} (27) →</a>
+        <a class="btn btn-primary" href="{{ prefix }}/countries">{{ t.countries_dir }} (176) →</a>
+      </div>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:12px;">
+      {% for c in home_countries %}
+      <a class="kpi-card" href="{{ prefix }}/country/{{ c.iso3 }}" style="color:var(--text-primary);">
+        <div class="label-mono" style="color:{{ 'var(--accent)' if c.is_ca else 'var(--text-secondary)' }}">
+          <span class="notranslate" translate="no">{{ c.iso3 }}</span> · {{ c.region }}
+        </div>
+        <div style="font-weight:600; font-size:15px; margin-top:6px;">{{ c.name }}</div>
+        <div style="font-size:12px; color:var(--text-secondary); margin-top:4px;">{{ t.minerals_dir }}: <strong class="mono">{{ c.mineral_count }}</strong></div>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section id="sec-compare" class="page-container">
+  <div class="card" style="padding:28px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+      <div>
+        <div class="label-mono" style="color:var(--accent)">03 · {{ t.compare }}</div>
+        <h2 style="margin:4px 0 0; font-size:24px;">{{ home_compare.country_a.name }} vs {{ home_compare.country_b.name }}</h2>
+      </div>
+      <a class="btn btn-primary" href="{{ prefix }}/compare?a=CHN&b=COD">{{ t.compare }} →</a>
+    </div>
+    <div id="homeCompareChart" style="height:300px;"></div>
+  </div>
+</section>
+
+<section id="homeAnalytics" class="page-container">
+  <div class="card" style="padding:28px;">
+    <div class="label-mono" style="color:var(--accent)">04 · {{ t.about }}</div>
+    <h2 style="margin:4px 0 8px; font-size:24px;">{{ t.supply_chain_4_stages }}</h2>
     <p style="color:var(--text-secondary); margin:0 0 16px;">{{ t.about_intro }}</p>
     <div class="chain-grid">
       <div class="chain-col">
@@ -196,41 +261,6 @@
       </div>
     </div>
   </div>
-
-  <div class="card">
-    <div class="label-mono" style="color:var(--accent)">02 · REGIONAL BLOCS</div>
-    <h2 style="margin:6px 0 12px;">{{ t.reg_ca }} &amp; {{ t.reg_eu }}</h2>
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:16px;">
-      <a class="kpi-card" href="{{ prefix }}/region/CA" style="color:var(--text-primary);">
-        <div class="label-mono" style="color:var(--accent)">CENTRAL ASIA · 5 COUNTRIES</div>
-        <div style="font-size:18px; font-weight:600; margin:6px 0;">{{ t.reg_ca }} →</div>
-        <div style="font-size:12px; color:var(--text-secondary);">UZB · KAZ · KGZ · TJK · TKM</div>
-      </a>
-      <a class="kpi-card" href="{{ prefix }}/region/EU" style="color:var(--text-primary);">
-        <div class="label-mono" style="color:var(--accent)">EUROPEAN UNION · 27 COUNTRIES</div>
-        <div style="font-size:18px; font-weight:600; margin:6px 0;">{{ t.reg_eu }} →</div>
-        <div style="font-size:12px; color:var(--text-secondary);">CRMA / SRM Aggregate Footprint</div>
-      </a>
-      <a class="kpi-card" href="{{ prefix }}/compare?a=CHN&b=COD" style="color:var(--text-primary);">
-        <div class="label-mono" style="color:var(--compare-b)">BILATERAL COMPARE</div>
-        <div style="font-size:18px; font-weight:600; margin:6px 0;">{{ t.compare }} →</div>
-        <div style="font-size:12px; color:var(--text-secondary);">{{ t.compare_chart_title }}</div>
-      </a>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="label-mono" style="color:var(--accent)">03 · {{ t.minerals_dir }} &amp; {{ t.countries_dir }}</div>
-    <h2 style="margin:6px 0 12px;">{{ t.official_sources }}</h2>
-    <div style="display:flex; gap:12px; flex-wrap:wrap;">
-      <a class="btn btn-primary" href="{{ prefix }}/minerals">{{ t.minerals_dir }} (55)</a>
-      <a class="btn" href="{{ prefix }}/countries">{{ t.countries_dir }} (176)</a>
-      <a class="btn" href="{{ prefix }}/mineral/lithium">Lithium (Li)</a>
-      <a class="btn" href="{{ prefix }}/mineral/cobalt">Cobalt (Co)</a>
-      <a class="btn" href="{{ prefix }}/country/UZB">UZB</a>
-      <a class="btn" href="{{ prefix }}/country/KAZ">KAZ</a>
-    </div>
-  </div>
 </section>
 
 <!-- Weekly Pulse Modal -->
@@ -247,4 +277,10 @@
 
 {% block scripts %}
 <script src="/static/js/map-dashboard.js?v=20261207"></script>
+<script>
+  const homeCmpRows = {{ home_compare.rows | tojson }};
+  document.addEventListener("DOMContentLoaded", () => {
+    window.renderButterflyChart("homeCompareChart", homeCmpRows, "{{ home_compare.country_a.name }}", "{{ home_compare.country_b.name }}", "mining");
+  });
+</script>
 {% endblock %}
