@@ -57,7 +57,11 @@
     <div id="mineralSummaryCard" style="background:var(--bg-elevated); border:1px solid var(--border-subtle); border-radius:8px; padding:10px 12px; margin-bottom:12px;">
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <span class="label-mono" style="color:var(--accent)">TOP-5</span>
-        <span class="mono" id="activeYearLabel" style="font-size:11px; color:var(--text-secondary);">2025</span>
+        <select id="yearSelect" aria-label="{{ t.year_col }}" style="height:24px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--border-strong); border-radius:4px; padding:0 6px; font-family:var(--font-mono); font-size:11px;">
+          {% for yr in [2025, 2024, 2022, 2020, 2015] %}
+            <option value="{{ yr }}">{{ yr }}</option>
+          {% endfor %}
+        </select>
       </div>
       <div style="margin:6px 0 8px; display:flex; align-items:center; gap:8px;">
         <input id="yearSlider" type="range" min="2015" max="2025" step="1" value="2025" style="flex:1; accent-color:var(--accent);">

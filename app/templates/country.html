@@ -7,7 +7,17 @@
       <div class="label-mono" style="color:var(--accent)"><span class="notranslate" translate="no">{{ c.iso3 }}</span> · {{ c.region }}</div>
       <h1 style="margin:4px 0 0; font-size:28px;">{{ c.name }}</h1>
     </div>
-    <div style="display:flex; gap:10px;">
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+      {% if profile.available_years %}
+      <form method="get" action="{{ prefix }}/country/{{ c.iso3 }}" style="display:flex; align-items:center; gap:6px;">
+        <select name="year" onchange="this.form.submit()" aria-label="{{ t.year_col }}" style="height:36px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--border-strong); border-radius:8px; padding:0 10px; font-family:var(--font-mono);">
+          <option value="0">{{ t.year_col }}: Latest</option>
+          {% for yr in profile.available_years %}
+            <option value="{{ yr }}" {{ 'selected' if profile.selected_year == yr else '' }}>{{ yr }}</option>
+          {% endfor %}
+        </select>
+      </form>
+      {% endif %}
       <a class="btn" href="{{ prefix }}/compare?a={{ c.iso3 }}&b={{ 'COD' if c.iso3 == 'CHN' else 'CHN' }}">{{ t.compare }}</a>
       <a class="btn btn-primary" href="/api/export.xlsx?page=country&lang={{ lang }}&country={{ c.iso3 }}">⬇ {{ t.download_xlsx }}</a>
     </div>

@@ -60,8 +60,9 @@ def _register_lang_routes(lang: str, prefix: str):
         return templates.TemplateResponse(request, "map.html", ctx)
 
     @router.get(f"{prefix}/mineral/{{slug}}", response_class=HTMLResponse)
-    def page_mineral(request: Request, slug: str):
-        profile = get_mineral_profile(slug, lang=lang)
+    def page_mineral(request: Request, slug: str, year: int = 0):
+        yr = year if year > 0 else None
+        profile = get_mineral_profile(slug, lang=lang, year=yr)
         if not profile:
             raise HTTPException(status_code=404, detail="Mineral not found")
         m = profile["mineral"]
@@ -76,8 +77,9 @@ def _register_lang_routes(lang: str, prefix: str):
         return templates.TemplateResponse(request, "mineral.html", ctx)
 
     @router.get(f"{prefix}/country/{{iso3}}", response_class=HTMLResponse)
-    def page_country(request: Request, iso3: str, lists: str = "", mode: str = "any", mineral: str = ""):
-        profile = get_country_profile(iso3, lang=lang, lists=lists, mode=mode)
+    def page_country(request: Request, iso3: str, lists: str = "", mode: str = "any", mineral: str = "", year: int = 0):
+        yr = year if year > 0 else None
+        profile = get_country_profile(iso3, lang=lang, lists=lists, mode=mode, year=yr)
         if not profile:
             raise HTTPException(status_code=404, detail="Country not found")
         c = profile["country"]
@@ -99,7 +101,7 @@ def _register_lang_routes(lang: str, prefix: str):
         a: str = "CHN",
         b: str = "COD",
         mineral: str = "all",
-        year: int = 2025,
+        year: int = 0,
         lists: str = "",
         mode: str = "any",
     ):
@@ -107,7 +109,8 @@ def _register_lang_routes(lang: str, prefix: str):
         b_up = b.upper()
         if a_up == b_up:
             b_up = "AUS" if a_up == "COD" else "COD"
-        data = compare_countries(a_up, b_up, mineral_id=mineral, year=None, lists=lists, mode=mode, lang=lang)
+        yr = year if year > 0 else None
+        data = compare_countries(a_up, b_up, mineral_id=mineral, year=yr, lists=lists, mode=mode, lang=lang)
         with db_session() as conn:
             col = f"name_{lang}"
             countries = [dict(r) for r in conn.execute(f"SELECT iso3, {col} as name FROM countries WHERE iso3 != 'ATA' ORDER BY {col}").fetchall()]
@@ -119,6 +122,7 @@ def _register_lang_routes(lang: str, prefix: str):
         ctx["a"] = a_up
         ctx["b"] = b_up
         ctx["mineral"] = mineral
+        ctx["year"] = year
         ctx["lists"] = lists
         ctx["mode"] = mode
         return templates.TemplateResponse(request, "compare.html", ctx)

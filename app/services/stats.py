@@ -239,7 +239,7 @@ def get_choropleth_stats(mineral_id: str, stage: str = "mining", year: Optional[
         }
 
 
-def get_mineral_profile(slug: str, lang: str = "ru") -> Optional[Dict[str, Any]]:
+def get_mineral_profile(slug: str, lang: str = "ru", year: Optional[int] = None) -> Optional[Dict[str, Any]]:
     name_col = f"name_{lang}" if lang in ("en", "ru", "uz") else "name_ru"
     with db_session() as conn:
         m = conn.execute("SELECT * FROM minerals WHERE slug = ? OR id = ?", (slug, slug)).fetchone()
@@ -248,7 +248,13 @@ def get_mineral_profile(slug: str, lang: str = "ru") -> Optional[Dict[str, Any]]
         mid = m["id"]
         stages = {}
         for st in ("reserves", "resources", "mining", "processing"):
-            stages[st] = get_choropleth_stats(mid, st, None, lang)
+            stages[st] = get_choropleth_stats(mid, st, year, lang)
+        avail_years = [
+            r["year"] for r in conn.execute(
+                "SELECT DISTINCT year FROM stage_stats WHERE mineral_id = ? ORDER BY year DESC",
+                (mid,),
+            ).fetchall()
+        ]
 
         # Цепочка поставок: топ-5 стран на каждом из 4 этапов + торговля
         trade_rows = conn.execute(
@@ -338,6 +344,8 @@ def get_mineral_profile(slug: str, lang: str = "ru") -> Optional[Dict[str, Any]]
                 "hhi_processing": hhi_processing,
             },
             "stages": stages,
+            "available_years": avail_years,
+            "selected_year": year,
             "history": history,
             "buyer_dependencies": buyer_dependencies,
             "trade": {
@@ -358,23 +366,31 @@ def get_mineral_profile(slug: str, lang: str = "ru") -> Optional[Dict[str, Any]]
         }
 
 
-def get_country_profile(iso3: str, lang: str = "ru", lists: str = "", mode: str = "any") -> Optional[Dict[str, Any]]:
+def get_country_profile(iso3: str, lang: str = "ru", lists: str = "", mode: str = "any", year: Optional[int] = None) -> Optional[Dict[str, Any]]:
     name_col = f"name_{lang}" if lang in ("en", "ru", "uz") else "name_ru"
     with db_session() as conn:
         c = conn.execute("SELECT * FROM countries WHERE iso3 = ?", (iso3.upper(),)).fetchone()
         if not c:
             return None
         allowed = get_allowed_mineral_ids(conn, lists, mode)
-        rows = conn.execute(
-            """
+        avail_years = [
+            r["year"] for r in conn.execute(
+                "SELECT DISTINCT year FROM stage_stats WHERE country_iso3 = ? ORDER BY year DESC",
+                (c["iso3"],),
+            ).fetchall()
+        ]
+        sql_stats = """
             SELECT s.*, m.slug, m.symbol, m.name_en, m.name_ru, m.name_uz, m.category
             FROM stage_stats s
             JOIN minerals m ON m.id = s.mineral_id
             WHERE s.country_iso3 = ?
-            ORDER BY s.year DESC, s.share_pct DESC
-            """,
-            (c["iso3"],),
-        ).fetchall()
+        """
+        params_st: list = [c["iso3"]]
+        if year:
+            sql_stats += " AND s.year <= ?"
+            params_st.append(year)
+        sql_stats += " ORDER BY s.year DESC, s.share_pct DESC"
+        rows = conn.execute(sql_stats, params_st).fetchall()
 
         # Берём последний доступный год для каждой пары (mineral_id, stage)
         latest: Dict[tuple, Dict[str, Any]] = {}
@@ -437,6 +453,8 @@ def get_country_profile(iso3: str, lang: str = "ru", lists: str = "", mode: str 
                 "lon": c["lon"],
             },
             "stats": list(latest.values()),
+            "available_years": avail_years,
+            "selected_year": year,
             "next_stage_potential": next_stage_potential,
             "trade": [
                 {

@@ -556,21 +556,28 @@
       });
     });
 
-    // Year slider (2015-2025) & Trade flow/form filters
+    // Year slider & Year dropdown (2015-2025)
     const ySlider = document.getElementById("yearSlider");
-    const yLabel = document.getElementById("activeYearLabel");
-    if (ySlider) {
-      ySlider.value = state.year;
-      if (yLabel) yLabel.textContent = state.year;
-      ySlider.addEventListener("input", () => {
-        state.year = parseInt(ySlider.value, 10);
-        if (yLabel) yLabel.textContent = state.year;
-      });
-      ySlider.addEventListener("change", () => {
+    const ySelect = document.getElementById("yearSelect");
+    function setMapYear(yr, triggerRefresh) {
+      state.year = parseInt(yr, 10);
+      if (ySlider) ySlider.value = state.year;
+      if (ySelect) ySelect.value = String(state.year);
+      if (triggerRefresh) {
         state.mode = "analyze";
         document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b.dataset.mode === "analyze"));
+        syncURL();
         refreshData();
-      });
+      }
+    }
+    if (ySlider) {
+      ySlider.value = state.year;
+      ySlider.addEventListener("input", () => setMapYear(ySlider.value, false));
+      ySlider.addEventListener("change", () => setMapYear(ySlider.value, true));
+    }
+    if (ySelect) {
+      ySelect.value = String(state.year);
+      ySelect.addEventListener("change", () => setMapYear(ySelect.value, true));
     }
     document.querySelectorAll("[data-map-flow]").forEach((btn) => {
       btn.addEventListener("click", () => {

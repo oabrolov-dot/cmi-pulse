@@ -13,7 +13,19 @@
       </div>
       <p style="color:var(--text-secondary); margin:8px 0 0;">{{ m.description }}</p>
     </div>
-    <a class="btn btn-primary" href="/api/export.xlsx?page=mineral&lang={{ lang }}&mineral={{ m.id }}">⬇ {{ t.download_xlsx }}</a>
+    <div style="display:flex; gap:10px; align-items:center;">
+      {% if profile.available_years %}
+      <form method="get" action="{{ prefix }}/mineral/{{ m.slug }}" style="display:flex; align-items:center; gap:6px;">
+        <select name="year" onchange="this.form.submit()" aria-label="{{ t.year_col }}" style="height:40px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--border-strong); border-radius:8px; padding:0 10px; font-family:var(--font-mono);">
+          <option value="0">{{ t.year_col }}: Latest</option>
+          {% for yr in profile.available_years %}
+            <option value="{{ yr }}" {{ 'selected' if profile.selected_year == yr else '' }}>{{ yr }}</option>
+          {% endfor %}
+        </select>
+      </form>
+      {% endif %}
+      <a class="btn btn-primary" href="/api/export.xlsx?page=mineral&lang={{ lang }}&mineral={{ m.id }}">⬇ {{ t.download_xlsx }}</a>
+    </div>
   </div>
 
   <!-- HHI Supply Concentration Risk KPIs -->
