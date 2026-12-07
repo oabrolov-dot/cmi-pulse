@@ -70,40 +70,70 @@
     </div>
   </div>
 
-  <!-- Side-by-Side Stage Table -->
+  <!-- Side-by-Side 4-Stage Comparison: Treemap (Default) <-> Compact Table -->
   <div class="card">
-    <h2 style="margin-top:0;">{{ t.compare_table_title }}</h2>
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>{{ t.mineral_col }}</th><th>{{ t.stage_col }}</th>
-          <th style="color:var(--compare-a)">{{ compare_data.country_a.name }} (<span class="notranslate" translate="no">{{ compare_data.country_a.iso3 }}</span>) · {{ t.share_label }}</th>
-          <th style="color:var(--compare-b)">{{ compare_data.country_b.name }} (<span class="notranslate" translate="no">{{ compare_data.country_b.iso3 }}</span>) · {{ t.share_label }}</th>
-          <th>{{ t.diff_pp }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for r in compare_data.rows %}
-        <tr>
-          <td>{{ r.mineral_name }} (<span class="notranslate" translate="no">{{ r.mineral_symbol }}</span>)</td>
-          <td class="label-mono">{{ r.stage }}</td>
-          <td class="mono">
-            {% if r.a.status == 'withheld' %}<span class="status-withheld" title="{{ t.withheld_tooltip }}">Withheld</span>
-            {% elif r.a.status == 'na' %}<span class="status-na">{{ t.na }}</span>
-            {% else %}{{ ("%.1f"|format(r.a.share_pct)) ~ '%' if r.a.share_pct is not none else '—' }}{% endif %}
-          </td>
-          <td class="mono">
-            {% if r.b.status == 'withheld' %}<span class="status-withheld" title="{{ t.withheld_tooltip }}">Withheld</span>
-            {% elif r.b.status == 'na' %}<span class="status-na">{{ t.na }}</span>
-            {% else %}{{ ("%.1f"|format(r.b.share_pct)) ~ '%' if r.b.share_pct is not none else '—' }}{% endif %}
-          </td>
-          <td class="mono">{{ ("%.1f"|format(r.diff_share_pct)) ~ '%' if r.diff_share_pct is not none else '—' }}</td>
-        </tr>
-        {% else %}
-        <tr><td colspan="5" style="color:var(--text-muted); padding:16px;">{{ t.na }} — <a href="{{ prefix }}/compare?a={{ a }}&b={{ b }}&mineral=all">{{ t.all_minerals }}</a></td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+      <h2 style="margin:0;">{{ t.compare_table_title }}</h2>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <div class="list-chips" id="cmpStageTabs">
+          <button class="chip active" data-tbl-stage="mining" type="button">{{ t.mining }}</button>
+          <button class="chip" data-tbl-stage="processing" type="button">{{ t.processing }}</button>
+          <button class="chip" data-tbl-stage="reserves" type="button">{{ t.reserves }}</button>
+          <button class="chip" data-tbl-stage="all" type="button">{{ t.form_all }}</button>
+        </div>
+        <div class="pill-dock" style="height:32px;">
+          <button class="dock-seg active" id="cmpViewTreeBtn" type="button" style="height:24px; padding:0 10px;">Treemap</button>
+          <button class="dock-seg" id="cmpViewTblBtn" type="button" style="height:24px; padding:0 10px;">{{ t.view_table }}</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Treemap View (Visual Side-by-Side) -->
+    <div id="cmpTreemapWrap" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px;">
+      <div>
+        <div class="label-mono" style="color:var(--compare-a); margin-bottom:6px;">{{ compare_data.country_a.name }} ({{ compare_data.country_a.iso3 }})</div>
+        <div id="cmpTreemapA" style="height:280px; border:1px solid var(--border-subtle); border-radius:8px;"></div>
+      </div>
+      <div>
+        <div class="label-mono" style="color:var(--compare-b); margin-bottom:6px;">{{ compare_data.country_b.name }} ({{ compare_data.country_b.iso3 }})</div>
+        <div id="cmpTreemapB" style="height:280px; border:1px solid var(--border-subtle); border-radius:8px;"></div>
+      </div>
+    </div>
+
+    <!-- Compact Filtered Table View -->
+    <div id="cmpTableWrap" style="display:none; overflow-x:auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{{ t.mineral_col }}</th><th>{{ t.stage_col }}</th>
+            <th style="color:var(--compare-a)">{{ compare_data.country_a.name }} (<span class="notranslate" translate="no">{{ compare_data.country_a.iso3 }}</span>) · {{ t.share_label }}</th>
+            <th style="color:var(--compare-b)">{{ compare_data.country_b.name }} (<span class="notranslate" translate="no">{{ compare_data.country_b.iso3 }}</span>) · {{ t.share_label }}</th>
+            <th>{{ t.diff_pp }}</th>
+          </tr>
+        </thead>
+        <tbody id="cmpTableBody">
+          {% for r in compare_data.rows %}
+          <tr data-row-stage="{{ r.stage }}">
+            <td>{{ r.mineral_name }} (<span class="notranslate" translate="no">{{ r.mineral_symbol }}</span>)</td>
+            <td class="label-mono">{{ r.stage }}</td>
+            <td class="mono">
+              {% if r.a.status == 'withheld' %}<span class="status-withheld" title="{{ t.withheld_tooltip }}">Withheld</span>
+              {% elif r.a.status == 'na' %}<span class="status-na">{{ t.na }}</span>
+              {% else %}{{ ("%.1f"|format(r.a.share_pct)) ~ '%' if r.a.share_pct is not none else '—' }}{% endif %}
+            </td>
+            <td class="mono">
+              {% if r.b.status == 'withheld' %}<span class="status-withheld" title="{{ t.withheld_tooltip }}">Withheld</span>
+              {% elif r.b.status == 'na' %}<span class="status-na">{{ t.na }}</span>
+              {% else %}{{ ("%.1f"|format(r.b.share_pct)) ~ '%' if r.b.share_pct is not none else '—' }}{% endif %}
+            </td>
+            <td class="mono">{{ ("%.1f"|format(r.diff_share_pct)) ~ '%' if r.diff_share_pct is not none else '—' }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" style="color:var(--text-muted); padding:16px;">{{ t.na }} — <a href="{{ prefix }}/compare?a={{ a }}&b={{ b }}&mineral=all">{{ t.all_minerals }}</a></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
 
   <!-- Bilateral Trade -->
@@ -144,6 +174,43 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     window.renderButterflyChart("butterflyChart", cmpRows, nameA, nameB, "mining");
+    window.renderCompareTreemaps("cmpTreemapA", "cmpTreemapB", cmpRows, nameA, nameB, "mining");
+
+    let activeTblStage = "mining";
+    function filterCmpTable() {
+      document.querySelectorAll("#cmpTableBody tr[data-row-stage]").forEach((tr) => {
+        tr.style.display = (activeTblStage === "all" || tr.dataset.rowStage === activeTblStage) ? "" : "none";
+      });
+    }
+    filterCmpTable();
+
+    document.querySelectorAll("#cmpStageTabs .chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#cmpStageTabs .chip").forEach((b) => b.classList.toggle("active", b === btn));
+        activeTblStage = btn.dataset.tblStage;
+        filterCmpTable();
+        const treeStage = activeTblStage === "all" ? "mining" : activeTblStage;
+        window.renderCompareTreemaps("cmpTreemapA", "cmpTreemapB", cmpRows, nameA, nameB, treeStage);
+      });
+    });
+
+    const treeBtn = document.getElementById("cmpViewTreeBtn");
+    const tblBtn = document.getElementById("cmpViewTblBtn");
+    const treeWrap = document.getElementById("cmpTreemapWrap");
+    const tblWrap = document.getElementById("cmpTableWrap");
+    treeBtn?.addEventListener("click", () => {
+      treeBtn.classList.add("active");
+      tblBtn.classList.remove("active");
+      treeWrap.style.display = "grid";
+      tblWrap.style.display = "none";
+    });
+    tblBtn?.addEventListener("click", () => {
+      tblBtn.classList.add("active");
+      treeBtn.classList.remove("active");
+      treeWrap.style.display = "none";
+      tblWrap.style.display = "block";
+    });
+
     document.querySelectorAll("[data-cmp-stage]").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll("[data-cmp-stage]").forEach((b) => b.classList.toggle("active", b === btn));

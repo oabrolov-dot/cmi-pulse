@@ -155,6 +155,44 @@ window.renderHistoryChart = function (domId, history) {
   return chart;
 };
 
+window.renderCompareTreemaps = function (domA, domB, rows, nameA, nameB, stageFilter = "mining") {
+  const catColors = {
+    battery: "#22D3EE", ree: "#A78BFA", base: "#F97316",
+    tech: "#FACC15", pgm: "#E5E7EB", alloy: "#F472B6",
+  };
+  function drawOne(domId, sideKey, fallbackColor) {
+    const el = document.getElementById(domId);
+    if (!el || !window.echarts) return;
+    const chart = echarts.init(el);
+    const data = (rows || [])
+      .filter((r) => r.stage === stageFilter && r[sideKey] && r[sideKey].share_pct > 0)
+      .map((r) => ({
+        name: `${r.mineral_name} (${r.mineral_symbol})`,
+        value: r[sideKey].share_pct,
+        itemStyle: { color: fallbackColor, borderColor: "#0A0E14", borderWidth: 2 },
+      }));
+    chart.setOption({
+      backgroundColor: "transparent",
+      tooltip: {
+        backgroundColor: "#1A2332",
+        borderColor: "#34465E",
+        textStyle: { color: "#E6EDF5", fontFamily: "JetBrains Mono", fontSize: 12 },
+        formatter: (p) => `${p.name}: <strong>${p.value}%</strong>`,
+      },
+      series: [{
+        type: "treemap",
+        roam: false,
+        breadcrumb: { show: false },
+        label: { show: true, color: "#0A0E14", fontWeight: 600, formatter: (p) => `${p.name}\n${p.value}%` },
+        data: data.length ? data : [{ name: "No data", value: 1, itemStyle: { color: "#1A2332" } }],
+      }],
+    });
+    window.addEventListener("resize", () => chart.resize());
+  }
+  drawOne(domA, "a", "#2DD4BF");
+  drawOne(domB, "b", "#A78BFA");
+};
+
 window.renderButterflyChart = function (domId, rows, nameA, nameB, stageFilter = "mining") {
   const el = document.getElementById(domId);
   if (!el || !window.echarts) return;
