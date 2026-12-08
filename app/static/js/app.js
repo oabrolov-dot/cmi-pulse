@@ -143,26 +143,73 @@
     }
   });
 
-  // Scroll-reveal observer for .card and .reveal-section blocks
+  // Lenis Smooth Scroll + GSAP ScrollTrigger Integration (per lenis & gsap skills)
   document.addEventListener("DOMContentLoaded", () => {
-    const sections = document.querySelectorAll(".page-container .card, .page-container .kpi-grid, .reveal-section");
-    if (!sections.length) return;
-    if (!("IntersectionObserver" in window)) {
-      sections.forEach((s) => s.classList.add("visible"));
-      return;
-    }
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("visible");
-          io.unobserve(entry.target);
-        }
+    let lenis = null;
+    if (window.Lenis) {
+      lenis = new Lenis({
+        autoRaf: !window.gsap,
+        anchors: { offset: -64 },
+        respectReducedMotion: true,
       });
-    }, { threshold: 0.08 });
-    sections.forEach((s, idx) => {
-      s.classList.add("reveal-section");
-      if (idx < 2) s.classList.add("visible");
-      else io.observe(s);
-    });
+      window._kvmLenis = lenis;
+    }
+
+    if (window.gsap && window.ScrollTrigger) {
+      gsap.registerPlugin(ScrollTrigger);
+      if (lenis) {
+        lenis.on("scroll", ScrollTrigger.update);
+        gsap.ticker.add((time) => lenis.raf(time * 1000));
+        gsap.ticker.lagSmoothing(0);
+      }
+
+      const mm = gsap.matchMedia();
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        // Animate top dock/panels gently on initial load
+        gsap.from(".dock-wrap, .mineral-panel, .legend-box", {
+          y: 12,
+          opacity: 0,
+          duration: 0.45,
+          stagger: 0.06,
+          ease: "power2.out",
+          clearProps: "transform,opacity",
+        });
+
+        // Animate cards & sections on scroll with ScrollTrigger
+        document.querySelectorAll(".page-container .card").forEach((card) => {
+          gsap.from(card, {
+            y: 22,
+            opacity: 0,
+            duration: 0.5,
+            ease: "power2.out",
+            clearProps: "transform,opacity",
+            scrollTrigger: {
+              trigger: card,
+              start: "top 88%",
+              once: true,
+            },
+          });
+        });
+
+        // Stagger KPI cards inside grids
+        document.querySelectorAll(".page-container .kpi-grid").forEach((grid) => {
+          const cards = grid.querySelectorAll(".kpi-card");
+          if (!cards.length) return;
+          gsap.from(cards, {
+            y: 16,
+            opacity: 0,
+            duration: 0.4,
+            stagger: 0.05,
+            ease: "power2.out",
+            clearProps: "transform,opacity",
+            scrollTrigger: {
+              trigger: grid,
+              start: "top 90%",
+              once: true,
+            },
+          });
+        });
+      });
+    }
   });
 })();

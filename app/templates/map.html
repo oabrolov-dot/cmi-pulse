@@ -40,7 +40,7 @@
       <button class="chip" data-fly-region="Asia" type="button">{{ t.reg_asia }}</button>
     </div>
   </div>
-  <div class="mineral-list" id="mineralList"></div>
+  <div class="mineral-list" id="mineralList" data-lenis-prevent></div>
 </aside>
 
 <!-- Right Layers Sidebar (340px) -->
@@ -52,7 +52,7 @@
       <button class="btn btn-icon" id="collapseSidebarBtn" title="Collapse" aria-label="Collapse layers panel" type="button">✕</button>
     </div>
   </div>
-  <div class="sidebar-body">
+  <div class="sidebar-body" data-lenis-prevent>
     <!-- Selected Mineral Summary Card (D-12) -->
     <div id="mineralSummaryCard" style="background:var(--bg-elevated); border:1px solid var(--border-subtle); border-radius:8px; padding:10px 12px; margin-bottom:12px;">
       <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -274,13 +274,13 @@
       <span class="label-mono" style="color:var(--accent)">{{ t.pulse_week }}</span>
       <button class="btn btn-icon" id="closePulseBtn" type="button">✕</button>
     </div>
-    <div id="pulseBody" style="padding:0 16px 16px; overflow-y:auto;"></div>
+    <div id="pulseBody" data-lenis-prevent style="padding:0 16px 16px; overflow-y:auto;"></div>
   </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/map-dashboard.js?v=20261207"></script>
+<script src="/static/js/map-dashboard.js?v=20261208"></script>
 <script>
   const homeCmpRows = {{ home_compare.rows | tojson }};
   document.addEventListener("DOMContentLoaded", () => {

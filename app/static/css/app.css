@@ -5,6 +5,7 @@
 html, body {
   margin: 0;
   padding: 0;
+  height: auto;
   background: var(--bg-base);
   color: var(--text-primary);
   font-family: var(--font-sans);
@@ -582,18 +583,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   100% { transform: translate3d(24px, 24px, 0); }
 }
 
-/* Scroll-reveal animation on content pages */
+/* Scroll-reveal sections (driven by GSAP ScrollTrigger when available) */
 .reveal-section {
-  opacity: 0;
-  transform: translateY(18px);
-  transition: opacity 0.45s var(--ease), transform 0.45s var(--ease);
-}
-.reveal-section.visible {
-  opacity: 1;
-  transform: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .reveal-section { opacity: 1; transform: none; transition: none; }
+  will-change: transform, opacity;
 }
 
 .page-container {
@@ -637,6 +629,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border: 1px solid var(--border-subtle);
   border-radius: var(--r-panel);
   padding: 14px 16px;
+  transition: transform 180ms var(--ease), border-color 180ms var(--ease), box-shadow 180ms var(--ease);
+}
+.kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  box-shadow: 0 6px 20px rgba(45, 212, 191, 0.08);
 }
 .kpi-val {
   font-family: var(--font-mono);
@@ -778,18 +776,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .bottombar { display: none; }
   .legend-box { left: 8px; bottom: 72px; width: 180px; }
   .chain-grid { grid-template-columns: 1fr; }
-  /* Scroll-reveal animation on content pages */
+  /* Scroll-reveal sections (driven by GSAP ScrollTrigger when available) */
 .reveal-section {
-  opacity: 0;
-  transform: translateY(18px);
-  transition: opacity 0.45s var(--ease), transform 0.45s var(--ease);
-}
-.reveal-section.visible {
-  opacity: 1;
-  transform: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .reveal-section { opacity: 1; transform: none; transition: none; }
+  will-change: transform, opacity;
 }
 
 .page-container { padding: 0 16px; }
