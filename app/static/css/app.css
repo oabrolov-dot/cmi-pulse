@@ -726,6 +726,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   font-weight: 500;
   margin: 4px 0;
 }
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .data-table {
   width: 100%;
   border-collapse: collapse;
@@ -843,14 +849,22 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* Mobile responsive (<768px) */
 @media (max-width: 767px) {
-  .topbar { height: 48px; padding: 0 10px; }
-  .search-trigger { width: auto; padding: 0 8px; }
+  .hide-mobile { display: none !important; }
+  .topbar { height: 52px; padding: 0 8px; gap: 6px; }
+  .topbar-brand { gap: 6px; }
+  .topbar-brand span:last-child { display: none; }
+  .search-trigger { width: 34px; height: 32px; padding: 0; justify-content: center; flex-shrink: 0; }
   .search-trigger span.search-label { display: none; }
-  .editorial-hero { margin-top: 48px; padding: 28px 16px 20px; }
+  .topbar-right { gap: 4px; min-width: 0; }
+  .topbar-right nav { gap: 4px !important; }
+  .topbar-right nav a.btn { height: 30px; padding: 0 7px; font-size: 11px; }
+  .lang-switch a { padding: 3px 6px; font-size: 10px; }
+  .theme-toggle { width: 30px; height: 30px; flex-shrink: 0; }
+  .editorial-hero { margin-top: 52px; padding: 24px 16px 18px; }
   .editorial-hero-grid { grid-template-columns: 1fr; gap: 20px; }
-  .map-shell { width: 100%; border-radius: 0; border-left: none; border-right: none; height: 70vh; min-height: 480px; }
-  .dock-wrap { top: 12px; width: calc(100% - 16px); flex-direction: column; }
-  .pill-dock { width: 100%; justify-content: space-between; overflow-x: auto; }
+  .map-shell { width: 100%; border-radius: 0; border-left: none; border-right: none; height: 70vh; min-height: 460px; }
+  .dock-wrap { top: 10px; width: calc(100% - 16px); flex-direction: column; }
+  .pill-dock { width: 100%; justify-content: flex-start; overflow-x: auto; }
   .mineral-panel { display: none; }
   .layers-sidebar {
     top: auto;
@@ -859,13 +873,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     bottom: 8px;
     width: auto;
     height: 50vh;
-    transform: translateY(calc(100% - 56px));
+    transform: translateY(calc(100% + 16px));
   }
   .layers-sidebar.mobile-open {
     transform: translateY(0);
   }
   .bottombar { display: none; }
-  .legend-box { left: 8px; bottom: 72px; width: 180px; }
+  .legend-box { left: 8px; bottom: 12px; width: 170px; font-size: 11px; }
   .chain-grid { grid-template-columns: 1fr; }
-  .page-container { padding: 0 16px; }
+  .page-container { padding: 0 12px; }
 }

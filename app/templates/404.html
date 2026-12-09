@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<main class="page-container" style="margin-top:88px; min-height:60vh; display:flex; align-items:center; justify-content:center;">
+  <div class="card" style="max-width:560px; width:100%; padding:32px; text-align:center;">
+    <div class="label-mono" style="color:var(--accent);">404</div>
+    <h1 style="margin:8px 0 12px; font-size:28px; font-weight:500;">
+      {% if lang == 'ru' %}Страница не найдена{% elif lang == 'uz' %}Sahifa topilmadi{% else %}Page not found{% endif %}
+    </h1>
+    <p style="color:var(--text-secondary); margin:0 0 24px;">
+      {% if lang == 'ru' %}
+        Запрошенный адрес отсутствует. Воспользуйтесь поиском (⌘K) или перейдите в разделы платформы.
+      {% elif lang == 'uz' %}
+        So'ralgan manzil topilmadi. Qidiruvdan (⌘K) foydalaning yoki bo'limlarga o'ting.
+      {% else %}
+        The requested URL was not found. Use Search (⌘K) or browse the directories below.
+      {% endif %}
+    </p>
+    <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+      <a class="btn btn-primary" href="{{ prefix }}/">{{ t.explore }}</a>
+      <a class="btn" href="{{ prefix }}/minerals">{{ t.minerals_dir }}</a>
+      <a class="btn" href="{{ prefix }}/countries">{{ t.countries_dir }}</a>
+    </div>
+  </div>
+</main>
+{% endblock %}

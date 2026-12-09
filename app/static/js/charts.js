@@ -51,36 +51,47 @@ window.renderBarChart = function (domId, items, unit, colorHex) {
 window.renderPriceChart = function (domId, prices) {
   const el = document.getElementById(domId);
   if (!el || !window.echarts) return;
+  const th = window.getChartTheme();
   const chart = echarts.init(el);
   chart.setOption({
     backgroundColor: "transparent",
     tooltip: {
       trigger: "axis",
-      backgroundColor: "#1A2332",
-      borderColor: "#34465E",
-      textStyle: { color: "#E6EDF5", fontFamily: "JetBrains Mono", fontSize: 12 },
+      backgroundColor: th.bgElevated,
+      borderColor: th.borderStrong,
+      textStyle: { color: th.textPrimary, fontFamily: "JetBrains Mono", fontSize: 12 },
     },
-    grid: { left: 64, right: 20, top: 16, bottom: 28 },
-    xAxis: {
-      type: "category",
-      data: prices.map((p) => p.date.slice(0, 4)),
-      axisLabel: { color: "#8B9BB0", fontSize: 11 },
-      axisLine: { lineStyle: { color: "#243042" } },
-    },
-    yAxis: {
-      type: "value",
-      axisLabel: { color: "#8B9BB0", fontSize: 11 },
-      splitLine: { lineStyle: { color: "#243042" } },
-    },
-    series: [{
-      type: "line",
-      smooth: true,
-      data: prices.map((p) => p.value),
-      lineStyle: { color: "#2DD4BF", width: 2.5 },
-      itemStyle: { color: "#2DD4BF" },
-      areaStyle: { color: "rgba(45, 212, 191, 0.12)" },
-    }],
-  });
+      tooltip: {
+        trigger: "axis",
+        backgroundColor: th.bgElevated,
+        borderColor: th.borderStrong,
+        textStyle: { color: th.textPrimary, fontFamily: "JetBrains Mono", fontSize: 12 },
+      },
+      grid: { left: 64, right: 20, top: 16, bottom: 28 },
+      xAxis: {
+        type: "value",
+        min: "dataMin",
+        max: "dataMax",
+        minInterval: 1,
+        axisLabel: { color: th.textSecondary, fontSize: 11, formatter: (v) => String(Math.round(v)) },
+        axisLine: { lineStyle: { color: th.borderSubtle } },
+      },
+      yAxis: {
+        type: "value",
+        axisLabel: { color: th.textSecondary, fontSize: 11 },
+        splitLine: { lineStyle: { color: th.borderSubtle } },
+      },
+      series: [{
+        type: "line",
+        smooth: false,
+        showSymbol: true,
+        symbolSize: 6,
+        data: prices.map((p) => [parseInt(p.date.slice(0, 4), 10), p.value]),
+        lineStyle: { color: th.accent, width: 2.5 },
+        itemStyle: { color: th.accent },
+        areaStyle: { color: "rgba(45, 212, 191, 0.10)" },
+      }],
+    });
   window.addEventListener("resize", () => chart.resize());
   return chart;
 };
@@ -88,14 +99,15 @@ window.renderPriceChart = function (domId, prices) {
 window.renderCountryTreemap = function (domId, stats, prefix) {
   const el = document.getElementById(domId);
   if (!el || !window.echarts) return;
+  const th = window.getChartTheme();
   const chart = echarts.init(el);
   const catColors = {
-    battery: "#22D3EE",
-    ree: "#A78BFA",
-    base: "#F97316",
-    tech: "#FACC15",
-    pgm: "#E5E7EB",
-    alloy: "#F472B6",
+    battery: "#0E7490",
+    ree: "#6D28D9",
+    base: "#C2410C",
+    tech: "#A16207",
+    pgm: "#475569",
+    alloy: "#BE185D",
   };
   const byMin = {};
   (stats || []).forEach((s) => {
@@ -107,7 +119,7 @@ window.renderCountryTreemap = function (domId, stats, prefix) {
         value: s.share_pct,
         slug: s.slug,
         stage: s.stage,
-        itemStyle: { color: catColors[s.category] || "#2DD4BF", borderColor: "#0A0E14", borderWidth: 2 },
+        itemStyle: { color: catColors[s.category] || th.accent, borderColor: th.bgElevated, borderWidth: 2 },
       };
     }
   });
@@ -115,17 +127,18 @@ window.renderCountryTreemap = function (domId, stats, prefix) {
   chart.setOption({
     backgroundColor: "transparent",
     tooltip: {
-      backgroundColor: "#1A2332",
-      borderColor: "#34465E",
-      textStyle: { color: "#E6EDF5", fontFamily: "JetBrains Mono", fontSize: 12 },
+      backgroundColor: th.bgElevated,
+      borderColor: th.borderStrong,
+      textStyle: { color: th.textPrimary, fontFamily: "JetBrains Mono", fontSize: 12 },
       formatter: (p) => `${p.name}<br>World Share (${p.data.stage || ""}): <strong>${p.value}%</strong>`,
     },
     series: [{
       type: "treemap",
       roam: false,
       breadcrumb: { show: false },
-      label: { show: true, color: "#0A0E14", fontWeight: 600, formatter: (p) => `${p.name}\n${p.value}%` },
-      data: data.length ? data : [{ name: "No data", value: 1, itemStyle: { color: "#1A2332" } }],
+      label: { show: true, color: "#FFFFFF", fontSize: 12, fontWeight: 600, overflow: "truncate", formatter: (p) => (p.value >= 1.5 ? `${p.name}\n${p.value}%` : "") },
+      labelLayout: { hideOverlap: true },
+      data: data.length ? data : [{ name: "No data", value: 1, itemStyle: { color: th.bgElevated } }],
     }],
   });
   chart.on("click", (p) => {
@@ -140,28 +153,29 @@ window.renderCountryTreemap = function (domId, stats, prefix) {
 window.renderHistoryChart = function (domId, history) {
   const el = document.getElementById(domId);
   if (!el || !window.echarts || !history || !history.length) return;
+  const th = window.getChartTheme();
   const chart = echarts.init(el);
-  const years = Array.from(new Set(history.map((h) => h.year))).sort();
+  const years = Array.from(new Set(history.map((h) => h.year))).sort((a, b) => a - b);
   const topCountries = Array.from(new Set(history.filter((h) => h.year === years[years.length - 1]).slice(0, 5).map((h) => h.country_name)));
   const palette = ["#2DD4BF", "#A78BFA", "#F5A524", "#22D3EE", "#F472B6"];
   const series = topCountries.map((cname, idx) => ({
     name: cname,
     type: "line",
-    smooth: true,
-    data: years.map((y) => {
-      const found = history.find((h) => h.year === y && h.country_name === cname);
-      return found ? found.share_pct : null;
-    }),
+    smooth: false,
+    showSymbol: true,
+    symbolSize: 6,
+    connectNulls: false,
+    data: history.filter((h) => h.country_name === cname).map((h) => [h.year, h.share_pct]),
     lineStyle: { width: 2.5, color: palette[idx % palette.length] },
     itemStyle: { color: palette[idx % palette.length] },
   }));
   chart.setOption({
     backgroundColor: "transparent",
-    tooltip: { trigger: "axis", backgroundColor: "#1A2332", borderColor: "#34465E", textStyle: { color: "#E6EDF5", fontFamily: "JetBrains Mono", fontSize: 12 } },
-    legend: { data: topCountries, textStyle: { color: "#E6EDF5", fontSize: 11 }, top: 0 },
+    tooltip: { trigger: "axis", backgroundColor: th.bgElevated, borderColor: th.borderStrong, textStyle: { color: th.textPrimary, fontFamily: "JetBrains Mono", fontSize: 12 } },
+    legend: { data: topCountries, textStyle: { color: th.textPrimary, fontSize: 11 }, top: 0 },
     grid: { left: 48, right: 20, top: 36, bottom: 28 },
-    xAxis: { type: "category", data: years, axisLabel: { color: "#8B9BB0" }, axisLine: { lineStyle: { color: "#243042" } } },
-    yAxis: { type: "value", axisLabel: { color: "#8B9BB0", formatter: "{value}%" }, splitLine: { lineStyle: { color: "#243042" } } },
+    xAxis: { type: "value", min: years[0], max: years[years.length - 1], minInterval: 1, axisLabel: { color: th.textSecondary, formatter: (v) => String(Math.round(v)) }, axisLine: { lineStyle: { color: th.borderSubtle } } },
+    yAxis: { type: "value", axisLabel: { color: th.textSecondary, formatter: "{value}%" }, splitLine: { lineStyle: { color: th.borderSubtle } } },
     series,
   });
   window.addEventListener("resize", () => chart.resize());
@@ -209,6 +223,7 @@ window.renderCompareTreemaps = function (domA, domB, rows, nameA, nameB, stageFi
 window.renderButterflyChart = function (domId, rows, nameA, nameB, stageFilter = "mining") {
   const el = document.getElementById(domId);
   if (!el || !window.echarts) return;
+  const th = window.getChartTheme();
   const chart = echarts.init(el);
   const stageRows = rows
     .filter((r) => r.stage === stageFilter)
@@ -233,7 +248,7 @@ window.renderButterflyChart = function (domId, rows, nameA, nameB, stageFilter =
     },
     legend: {
       data: [nameA, nameB],
-      textStyle: { color: "#E6EDF5", fontSize: 13 },
+      textStyle: { color: th.textPrimary, fontSize: 13 },
       top: 4,
     },
     grid: { left: 150, right: 48, top: 40, bottom: 28 },
@@ -241,14 +256,15 @@ window.renderButterflyChart = function (domId, rows, nameA, nameB, stageFilter =
       type: "value",
       min: 0,
       max: (v) => Math.min(100, Math.max(10, Math.ceil(v.max / 10) * 10)),
-      axisLabel: { color: "#8B9BB0", formatter: "{value}%" },
-      splitLine: { lineStyle: { color: "#243042" } },
+      splitNumber: 4,
+      axisLabel: { color: th.textSecondary, formatter: "{value}%" },
+      splitLine: { lineStyle: { color: th.borderSubtle } },
     },
     yAxis: {
       type: "category",
       data: stageRows.map((r) => `${r.mineral_name} (${r.mineral_symbol})`),
-      axisLabel: { color: "#E6EDF5", fontSize: 12 },
-      axisLine: { lineStyle: { color: "#34465E" } },
+      axisLabel: { color: th.textPrimary, fontSize: 12 },
+      axisLine: { lineStyle: { color: th.borderStrong } },
     },
     series: [
       {
@@ -257,7 +273,7 @@ window.renderButterflyChart = function (domId, rows, nameA, nameB, stageFilter =
         data: stageRows.map((r) => (r.a.share_pct != null ? r.a.share_pct : 0)),
         itemStyle: { color: "#2DD4BF", borderRadius: [0, 4, 4, 0] },
         barMaxWidth: 14,
-        label: { show: true, position: "right", color: "#2DD4BF", fontSize: 11, formatter: (p) => (p.value > 0 ? `${p.value}%` : "") },
+        label: { show: false },
       },
       {
         name: nameB,

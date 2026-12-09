@@ -761,7 +761,7 @@ def seed_all(force: bool = False) -> None:
         for mid, hs, form, rep, par, flow, yr, usd, net_t, elem_t in trades:
             conn.execute(
                 """
-                INSERT INTO trade_flows
+                INSERT OR REPLACE INTO trade_flows
                 (mineral_id, hs_code, stage_form, reporter_iso3, partner_iso3, flow, year,
                  value_usd, net_weight_t, element_weight_t, status_usd, status_weight, source, updated_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ok', 'ok', 'UN Comtrade', ?)

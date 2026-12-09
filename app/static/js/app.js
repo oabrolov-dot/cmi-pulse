@@ -4,15 +4,27 @@
   const prefix = window.KVM_PREFIX || "";
   const i18n = window.KVM_I18N || {};
 
-  // Locale-aware number formatter via Intl.NumberFormat (consistent precision & separator)
+  // Locale-aware number formatter via Intl.NumberFormat (I18N-05)
   window.formatNum = function (val, decimals = 1) {
     if (val === null || val === undefined || isNaN(val)) return "—";
     const num = Number(val);
-    if (lang === "en") {
-      return new Intl.NumberFormat("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(num);
+    const dec = Number.isInteger(num) ? 0 : decimals;
+    const loc = lang === "en" ? "en-US" : "ru-RU";
+    return new Intl.NumberFormat(loc, { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(num);
+  };
+
+  window.formatCompactUsd = function (val) {
+    if (val === null || val === undefined || isNaN(val)) return "—";
+    const num = Number(val);
+    if (num >= 1e9) {
+      const v = window.formatNum(num / 1e9, 1);
+      return lang === "en" ? `$${v}B` : (lang === "uz" ? `${v} mlrd USD` : `${v} млрд USD`);
     }
-    const formatted = new Intl.NumberFormat("ru-RU", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(num);
-    return formatted;
+    if (num >= 1e6) {
+      const v = window.formatNum(num / 1e6, 1);
+      return lang === "en" ? `$${v}M` : (lang === "uz" ? `${v} mln USD` : `${v} млн USD`);
+    }
+    return `${window.formatNum(num, 0)} USD`;
   };
 
   window.showToast = function (msg) {
@@ -56,17 +68,30 @@
     });
   }
 
+  let lastFocusedEl = null;
+
   function openSearch() {
     if (!modal) return;
+    lastFocusedEl = document.activeElement;
     modal.classList.add("open");
     input.value = "";
     activeIdx = -1;
     renderRecent();
-    setTimeout(() => input.focus(), 30);
+    input.focus();
+    requestAnimationFrame(() => input.focus());
   }
 
   function closeSearch() {
     if (modal) modal.classList.remove("open");
+    if (lastFocusedEl && typeof lastFocusedEl.focus === "function") {
+      lastFocusedEl.focus();
+      lastFocusedEl = null;
+    }
+  }
+
+  function closeAllModals() {
+    closeSearch();
+    document.querySelectorAll(".modal-backdrop.open").forEach((m) => m.classList.remove("open"));
   }
 
   async function runSearch(q) {
@@ -139,7 +164,43 @@
       e.preventDefault();
       openSearch();
     } else if (e.key === "Escape") {
-      closeSearch();
+      closeAllModals();
+    }
+  });
+
+  // Backdrop click closes any open modal (BUG-12)
+  document.querySelectorAll(".modal-backdrop").forEach((backdrop) => {
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) backdrop.classList.remove("open");
+    });
+  });
+
+  // Report Error Modal (FEAT-10)
+  const reportModal = document.getElementById("reportErrorModal");
+  document.getElementById("openReportErrorBtn")?.addEventListener("click", () => {
+    if (reportModal) reportModal.classList.add("open");
+  });
+  document.getElementById("closeReportErrorBtn")?.addEventListener("click", () => {
+    if (reportModal) reportModal.classList.remove("open");
+  });
+  document.getElementById("reportErrorForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const desc = document.getElementById("reportDesc")?.value?.trim() || "";
+    if (desc.length < 5) return;
+    const resp = await fetch("/api/report-error", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        page_url: window.location.href,
+        description: desc,
+        source_url: document.getElementById("reportSourceUrl")?.value?.trim() || "",
+        reporter_email: document.getElementById("reportEmail")?.value?.trim() || "",
+      }),
+    });
+    if (resp.ok) {
+      reportModal?.classList.remove("open");
+      document.getElementById("reportErrorForm")?.reset();
+      window.showToast(lang === "ru" ? "Спасибо! Сообщение отправлено" : (lang === "uz" ? "Rahmat! Xabar yuborildi" : "Thank you! Report submitted"));
     }
   });
 
@@ -177,15 +238,18 @@
 
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
-        // Animate editorial hero + top dock/panels gently on initial load
-        gsap.from(".editorial-hero-copy, .hero-stats-grid, .dock-wrap, .mineral-panel, .legend-box", {
-          y: 12,
-          opacity: 0,
-          duration: 0.45,
-          stagger: 0.06,
-          ease: "power2.out",
-          clearProps: "transform,opacity",
-        });
+        // Guarded GSAP targets (BUG-17: 0 console warnings on subpages)
+        const heroEls = document.querySelectorAll(".editorial-hero-copy, .hero-stats-grid, .dock-wrap, .mineral-panel, .legend-box");
+        if (heroEls.length) {
+          gsap.from(heroEls, {
+            y: 12,
+            opacity: 0,
+            duration: 0.45,
+            stagger: 0.06,
+            ease: "power2.out",
+            clearProps: "transform,opacity",
+          });
+        }
 
         // Animate cards & sections on scroll with ScrollTrigger
         document.querySelectorAll(".page-container .card").forEach((card) => {

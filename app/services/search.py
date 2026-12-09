@@ -30,21 +30,43 @@ def _levenshtein(a: str, b: str) -> int:
 
 
 def _fuzzy_match(query_norm: str, target_norm: str) -> Optional[int]:
-    """Возвращает 0 для точного, 1 для подстроки, 2..3 для опечатки, None если не совпало."""
+    """Возвращает 0 для точного, 1 для начала слова, 2 для подстроки, 3+ для опечатки, None если не совпало."""
     if not query_norm or not target_norm:
         return None
     if query_norm == target_norm:
         return 0
-    if query_norm in target_norm:
+    words = target_norm.split()
+    if any(w.startswith(query_norm) for w in words):
         return 1
+    if len(query_norm) >= 2 and query_norm in target_norm:
+        return 2
+    if len(query_norm) < 3:
+        return None
     max_dist = 1 if len(query_norm) <= 5 else 2
-    # Сравниваем со словами цели
-    for word in target_norm.split():
+    for word in words:
         if abs(len(word) - len(query_norm)) <= max_dist:
             d = _levenshtein(query_norm, word)
             if d <= max_dist:
-                return 2 + d
+                return 3 + d
     return None
+
+
+REGION_LABELS = {
+    "en": {"Central Asia": "Central Asia", "EU": "EU", "North America": "North America", "South America": "South America", "Asia": "Asia", "Europe": "Europe", "Africa": "Africa", "Sub-Saharan Africa": "Sub-Saharan Africa", "North Africa": "North Africa", "Eurasia": "Eurasia", "Middle East": "Middle East", "Oceania": "Oceania"},
+    "ru": {"Central Asia": "Центральная Азия", "EU": "ЕС", "North America": "Северная Америка", "South America": "Южная Америка", "Asia": "Азия", "Europe": "Европа", "Africa": "Африка", "Sub-Saharan Africa": "Африка южнее Сахары", "North Africa": "Северная Африка", "Eurasia": "Евразия", "Middle East": "Ближний Восток", "Oceania": "Океания"},
+    "uz": {"Central Asia": "Markaziy Osiyo", "EU": "YI", "North America": "Şimoliy Amerika", "South America": "Janubiy Amerika", "Asia": "Osiyo", "Europe": "Yevropa", "Africa": "Afrika", "Sub-Saharan Africa": "Sahroi Kabir janubi", "North Africa": "Şimoliy Afrika", "Eurasia": "Yevroosiyo", "Middle East": "Yaqin Şarq", "Oceania": "Okeaniya"},
+}
+
+SITE_ALIASES = {
+    "алмалык": "almalyk",
+    "олмалик": "almalyk",
+    "калмакыр": "kalmakyr",
+    "ёшлик": "yoshlik",
+    "учкудук": "uchkuduk",
+    "навои": "navoi",
+    "жезказган": "zhezkazgan",
+    "балхаш": "balkhash",
+}
 
 
 def _filter_mineral_ids_by_lists(conn, lists_param: str, mode: str) -> Optional[set]:
@@ -108,21 +130,27 @@ def hybrid_search(query: str, lang: str = "ru", lists: str = "", mode: str = "an
             }
 
         q_norm = normalize_uz_for_search(q_raw)
+        if not any(ch.isalnum() for ch in q_norm):
+            return {"query": q_raw, "results": [], "popular_countries": []}
         tokens = [t for t in q_norm.split() if t]
 
         syn_country = {normalize_uz_for_search(s["term"]): s["target_id"] for s in syns if s["target_type"] == "country"}
         syn_mineral = {normalize_uz_for_search(s["term"]): s["target_id"] for s in syns if s["target_type"] == "mineral"}
 
         def match_country(tok: str, c: dict) -> Optional[int]:
-            if tok == c["iso3"].lower() or tok == c["iso2"].lower():
+            if tok == c["iso3"].lower():
                 return 0
             if syn_country.get(tok) == c["iso3"]:
                 return 0
+            if tok == c["iso2"].lower():
+                return 1
             best = None
             for col in ("name_en", "name_ru", "name_uz"):
                 m = _fuzzy_match(tok, normalize_uz_for_search(c[col]))
-                if m is not None and (best is None or m < best):
-                    best = m
+                if m is not None:
+                    sc = 0 if m == 0 else m + 1
+                    if best is None or sc < best:
+                        best = sc
             return best
 
         def match_mineral(tok: str, m: dict) -> Optional[int]:
@@ -188,14 +216,16 @@ def hybrid_search(query: str, lang: str = "ru", lists: str = "", mode: str = "an
                         })
 
         # 1 & 3. Страны
+        reg_map = REGION_LABELS.get(lang, REGION_LABELS["ru"])
         for c in countries:
             score = match_country(q_norm, c)
             if score is not None:
+                reg_disp = reg_map.get(c["region"], c["region"])
                 item = {
                     "type": "country",
                     "id": c["iso3"],
                     "title": c[name_col],
-                    "subtitle": f"{c['iso3']} · {c['region']}",
+                    "subtitle": f"{c['iso3']} · {reg_disp}",
                     "url": f"{prefix}/country/{c['iso3']}",
                     "action_label": {"en": "Open profile", "ru": "Открыть профиль", "uz": "Profilni ochish"}[lang],
                     "score": score,
@@ -254,23 +284,32 @@ def hybrid_search(query: str, lang: str = "ru", lists: str = "", mode: str = "an
                     "importance": 0,
                 })
 
-        # 5. Месторождения и заводы
+        # 5. Месторождения и заводы (с русскими/узбекскими алиасами)
+        site_q = SITE_ALIASES.get(q_norm, q_norm)
+        status_labels = {
+            "en": {"production": "production", "development": "development", "exploration": "exploration"},
+            "ru": {"production": "добыча", "development": "разработка", "exploration": "разведка"},
+            "uz": {"production": "qazib olish", "development": "özlashtirish", "exploration": "qidiruv"},
+        }[lang]
         for d in deposits:
-            sc = _fuzzy_match(q_norm, normalize_uz_for_search(d["name"]))
+            target = normalize_uz_for_search(f"{d['name']} {d.get('operator', '')}")
+            sc = _fuzzy_match(site_q, target)
             if sc is not None:
                 site_results.append({
                     "type": "deposit",
                     "id": d["id"],
                     "title": d["name"],
-                    "subtitle": f"{d['country_iso3']} · {d['status']}",
+                    "subtitle": f"{d['country_iso3']} · {status_labels.get(d['status'], d['status'])}",
                     "lat": d["lat"],
                     "lon": d["lon"],
                     "url": f"{prefix}/?lat={d['lat']}&lon={d['lon']}&zoom=6",
+                    "action_label": {"en": "Deposit", "ru": "Объект", "uz": "Kon"}[lang],
                     "score": sc,
                     "importance": 0,
                 })
         for f in facilities:
-            sc = _fuzzy_match(q_norm, normalize_uz_for_search(f["name"]))
+            target = normalize_uz_for_search(f"{f['name']} {f.get('operator', '')}")
+            sc = _fuzzy_match(site_q, target)
             if sc is not None:
                 site_results.append({
                     "type": "facility",
@@ -280,14 +319,17 @@ def hybrid_search(query: str, lang: str = "ru", lists: str = "", mode: str = "an
                     "lat": f["lat"],
                     "lon": f["lon"],
                     "url": f"{prefix}/?lat={f['lat']}&lon={f['lon']}&zoom=6",
+                    "action_label": {"en": "Facility", "ru": "Завод", "uz": "Zavod"}[lang],
                     "score": sc,
                     "importance": 0,
                 })
 
-        for grp in (exact_countries, combo_results, partial_countries, mineral_results, site_results):
+        exact_minerals = [m for m in mineral_results if m["score"] == 0]
+        other_minerals = [m for m in mineral_results if m["score"] > 0]
+        for grp in (exact_minerals, exact_countries, combo_results, other_minerals, partial_countries, site_results):
             grp.sort(key=lambda x: (x["score"], -x["importance"], x["title"]))
 
-        results = intent_results + exact_countries + combo_results + partial_countries + mineral_results + site_results
+        results = intent_results + exact_minerals + exact_countries + combo_results + other_minerals + partial_countries + site_results
         if not results:
             conn.execute("INSERT INTO search_misses (query, lang) VALUES (?, ?)", (q_raw, lang))
             popular = sorted(countries, key=lambda c: importance.get(c["iso3"], 0), reverse=True)[:3]

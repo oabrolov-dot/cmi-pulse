@@ -272,6 +272,7 @@ def api_export_xlsx(
     a: Optional[str] = None,
     b: Optional[str] = None,
     stage: Optional[str] = None,
+    year: Optional[int] = None,
     lists: str = "",
     mode: str = "any",
 ):
@@ -299,3 +300,58 @@ def api_export_xlsx(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         filename=path.name,
     )
+
+
+@router.get("/v1/export.csv")
+def api_export_csv(request: Request):
+    """FEAT-04: Full open dataset download in long CSV format (CC BY 4.0)."""
+    import csv
+    import io
+    from fastapi.responses import Response
+
+    ip = request.client.host if request.client else "local"
+    _check_rate_limit(_api_hits, ip, API_RATE_LIMIT_PER_MIN, 60)
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["mineral_id", "stage", "country_iso3", "year", "value", "unit", "share_pct", "status", "source", "snapshot_version"])
+    with db_session() as conn:
+        for r in conn.execute(
+            "SELECT mineral_id, stage, country_iso3, year, value, unit, share_pct, status, source, snapshot_version FROM stage_stats ORDER BY mineral_id, stage, year DESC, share_pct DESC"
+        ).fetchall():
+            writer.writerow([r["mineral_id"], r["stage"], r["country_iso3"], r["year"], r["value"], r["unit"], r["share_pct"], r["status"], r["source"], r["snapshot_version"]])
+    return Response(
+        buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="cmi_critical_minerals_2026_12.csv"'},
+    )
+
+
+@router.post("/report-error")
+async def api_report_error(request: Request):
+    """FEAT-10: Submit a data error report with page context."""
+    ip = request.client.host if request.client else "local"
+    _check_rate_limit(_api_hits, ip, 10, 60)
+    body = await request.json()
+    desc = str(body.get("description") or "").strip()
+    if len(desc) < 5:
+        raise HTTPException(status_code=400, detail="Description too short")
+    with db_session() as conn:
+        conn.execute(
+            """
+            INSERT INTO data_reports (page_url, mineral_id, country_iso3, stage, year, data_version, description, suggested_value, source_url, reporter_email)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                str(body.get("page_url") or "")[:500],
+                str(body.get("mineral_id") or "")[:50],
+                str(body.get("country_iso3") or "")[:10],
+                str(body.get("stage") or "")[:30],
+                int(body["year"]) if body.get("year") else None,
+                str(body.get("data_version") or "2026.12")[:20],
+                desc[:2000],
+                str(body.get("suggested_value") or "")[:200],
+                str(body.get("source_url") or "")[:500],
+                str(body.get("reporter_email") or "")[:200],
+            ),
+        )
+    return {"status": "ok"}

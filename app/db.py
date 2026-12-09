@@ -182,7 +182,8 @@ CREATE TABLE IF NOT EXISTS trade_flows (
     status_usd TEXT NOT NULL DEFAULT 'ok',
     status_weight TEXT NOT NULL DEFAULT 'ok',
     source TEXT NOT NULL DEFAULT 'UN Comtrade',
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    UNIQUE(mineral_id, reporter_iso3, partner_iso3, hs_code, year, flow)
 );
 
 -- Цены
@@ -322,6 +323,23 @@ CREATE TABLE IF NOT EXISTS audit_log (
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Сообщения об ошибках в данных (FEAT-10)
+CREATE TABLE IF NOT EXISTS data_reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    page_url TEXT NOT NULL,
+    mineral_id TEXT DEFAULT '',
+    country_iso3 TEXT DEFAULT '',
+    stage TEXT DEFAULT '',
+    year INTEGER,
+    data_version TEXT DEFAULT '',
+    description TEXT NOT NULL,
+    suggested_value TEXT DEFAULT '',
+    source_url TEXT DEFAULT '',
+    reporter_email TEXT DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX IF NOT EXISTS idx_stage_stats_lookup ON stage_stats(mineral_id, stage, year);
 CREATE INDEX IF NOT EXISTS idx_stage_stats_country ON stage_stats(country_iso3, stage, year);
 CREATE INDEX IF NOT EXISTS idx_trade_mineral_year ON trade_flows(mineral_id, year);
@@ -332,3 +350,19 @@ CREATE INDEX IF NOT EXISTS idx_trade_reporter ON trade_flows(reporter_iso3, part
 def init_db() -> None:
     with db_session() as conn:
         conn.executescript(SCHEMA_SQL)
+        # BUG-01: Remove any historical duplicate trade_flows rows and enforce unique index
+        conn.execute(
+            """
+            DELETE FROM trade_flows
+            WHERE id NOT IN (
+                SELECT MIN(id) FROM trade_flows
+                GROUP BY mineral_id, reporter_iso3, partner_iso3, hs_code, year, flow
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_trade_flows_unique
+            ON trade_flows(mineral_id, reporter_iso3, partner_iso3, hs_code, year, flow)
+            """
+        )

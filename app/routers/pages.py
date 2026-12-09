@@ -5,8 +5,9 @@ HTML-страницы и SEO-маршруты (раздел 2 Handoff + разд
 - UZ: /uz/, /uz/mineral/:slug, ...
 - CMS: /admin
 """
+import os
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from pathlib import Path
 
@@ -31,8 +32,9 @@ def _ctx(request: Request, lang: str, path_suffix: str, title: str, description:
         "path_suffix": path_suffix,
         "t": t,
         "page_title": title,
-        "page_description": description or t["site_title"],
-        "snapshot_date": "2026-11-25",
+        "page_description": description or f"{t['site_title']} — {t['about_intro']}",
+        "snapshot_date": "2026-12-09",
+        "data_version": "2026.12",
     }
 
 
@@ -47,7 +49,7 @@ def _register_lang_routes(lang: str, prefix: str):
             ctx["home_countries"] = [dict(r) for r in conn.execute(
                 f"""
                 SELECT c.iso3, c.{col} as name, c.region, c.is_ca,
-                       COUNT(DISTINCT CASE WHEN s.status IN ('ok','estimated','zero') THEN s.mineral_id END) as mineral_count
+                       COUNT(DISTINCT CASE WHEN s.status IN ('ok','estimated','zero') AND (COALESCE(s.value, 0) > 0 OR COALESCE(s.share_pct, 0) > 0) THEN s.mineral_id END) as mineral_count
                 FROM countries c
                 LEFT JOIN stage_stats s ON s.country_iso3 = c.iso3
                 WHERE c.iso3 != 'ATA'
@@ -70,7 +72,7 @@ def _register_lang_routes(lang: str, prefix: str):
             request,
             lang,
             f"/mineral/{slug}",
-            f"{m['name']} ({m['symbol']}) — CMI (Critical Minerals Intelligence)",
+            f"{m['name']} ({m['symbol']}) — CMI",
             m["description"],
         )
         ctx["profile"] = profile
@@ -87,7 +89,8 @@ def _register_lang_routes(lang: str, prefix: str):
             request,
             lang,
             f"/country/{c['iso3']}",
-            f"{c['name']} ({c['iso3']}) — CMI (Critical Minerals Intelligence)",
+            f"{c['name']} ({c['iso3']}) — CMI",
+            f"{c['name']} ({c['iso3']}) — {get_translations(lang)['countries_dir']}",
         )
         ctx["profile"] = profile
         ctx["filter_mineral"] = mineral
@@ -115,7 +118,10 @@ def _register_lang_routes(lang: str, prefix: str):
             col = f"name_{lang}"
             countries = [dict(r) for r in conn.execute(f"SELECT iso3, {col} as name FROM countries WHERE iso3 != 'ATA' ORDER BY {col}").fetchall()]
         minerals = list_minerals(lang=lang, lists=lists, mode=mode)
-        ctx = _ctx(request, lang, "/compare", f"Compare {a_up} vs {b_up} — CMI")
+        ca_name = data.get("country_a", {}).get("name", a_up)
+        cb_name = data.get("country_b", {}).get("name", b_up)
+        cmp_word = get_translations(lang)["compare"]
+        ctx = _ctx(request, lang, "/compare", f"{cmp_word}: {ca_name} vs {cb_name} — CMI", f"{cmp_word}: {ca_name} vs {cb_name}")
         ctx["compare_data"] = data
         ctx["countries"] = countries
         ctx["minerals"] = minerals
@@ -138,7 +144,7 @@ def _register_lang_routes(lang: str, prefix: str):
 
     @router.get(f"{prefix}/minerals", response_class=HTMLResponse)
     def page_minerals(request: Request, lists: str = "", mode: str = "any"):
-        ctx = _ctx(request, lang, "/minerals", f"{get_translations(lang)['minerals_dir']} — KVM Pulse")
+        ctx = _ctx(request, lang, "/minerals", f"{get_translations(lang)['minerals_dir']} — CMI")
         ctx["dir_kind"] = "minerals"
         ctx["items"] = list_minerals(lang=lang, lists=lists, mode=mode)
         return templates.TemplateResponse(request, "directory.html", ctx)
@@ -147,15 +153,15 @@ def _register_lang_routes(lang: str, prefix: str):
     def page_countries(request: Request):
         col = f"name_{lang}"
         reg_labels = {
-            "en": {"Central Asia": "Central Asia", "EU": "EU", "North America": "North America", "South America": "South America", "Asia": "Asia", "Europe": "Europe", "Africa": "Africa", "Oceania": "Oceania"},
-            "ru": {"Central Asia": "Центральная Азия", "EU": "ЕС", "North America": "Северная Америка", "South America": "Южная Америка", "Asia": "Азия", "Europe": "Европа", "Africa": "Африка", "Oceania": "Океания"},
-            "uz": {"Central Asia": "Markaziy Osiyo", "EU": "YI", "North America": "Şimoliy Amerika", "South America": "Janubiy Amerika", "Asia": "Osiyo", "Europe": "Yevropa", "Africa": "Afrika", "Oceania": "Okeaniya"},
+            "en": {"Central Asia": "Central Asia", "EU": "EU", "North America": "North America", "South America": "South America", "Asia": "Asia", "Europe": "Europe", "Africa": "Africa", "Sub-Saharan Africa": "Sub-Saharan Africa", "North Africa": "North Africa", "Eurasia": "Eurasia", "Middle East": "Middle East", "Oceania": "Oceania"},
+            "ru": {"Central Asia": "Центральная Азия", "EU": "ЕС", "North America": "Северная Америка", "South America": "Южная Америка", "Asia": "Азия", "Europe": "Европа", "Africa": "Африка", "Sub-Saharan Africa": "Африка южнее Сахары", "North Africa": "Северная Африка", "Eurasia": "Евразия", "Middle East": "Ближний Восток", "Oceania": "Океания"},
+            "uz": {"Central Asia": "Markaziy Osiyo", "EU": "YI", "North America": "Şimoliy Amerika", "South America": "Janubiy Amerika", "Asia": "Osiyo", "Europe": "Yevropa", "Africa": "Afrika", "Sub-Saharan Africa": "Sahroi Kabir janubi", "North Africa": "Şimoliy Afrika", "Eurasia": "Yevroosiyo", "Middle East": "Yaqin Şarq", "Oceania": "Okeaniya"},
         }[lang]
         with db_session() as conn:
             rows = [dict(r) for r in conn.execute(
                 f"""
                 SELECT c.iso3, c.iso2, c.{col} as name, c.region, c.is_ca,
-                       COUNT(DISTINCT CASE WHEN s.status IN ('ok','estimated','zero') THEN s.mineral_id END) as mineral_count,
+                       COUNT(DISTINCT CASE WHEN s.status IN ('ok','estimated','zero') AND (COALESCE(s.value, 0) > 0 OR COALESCE(s.share_pct, 0) > 0) THEN s.mineral_id END) as mineral_count,
                        (SELECT m.symbol FROM stage_stats s2 JOIN minerals m ON m.id=s2.mineral_id
                         WHERE s2.country_iso3=c.iso3 AND s2.share_pct IS NOT NULL
                         ORDER BY s2.share_pct DESC LIMIT 1) as top_symbol
@@ -178,21 +184,45 @@ def _register_lang_routes(lang: str, prefix: str):
         col = f"title_{lang}"
         with db_session() as conn:
             rows = [dict(r) for r in conn.execute(f"SELECT id, slug, {col} as title, category FROM tours").fetchall()]
-        ctx = _ctx(request, lang, "/tours", f"{get_translations(lang)['tours']} — KVM Pulse")
+        ctx = _ctx(request, lang, "/tours", f"{get_translations(lang)['tours']} — CMI")
         ctx["dir_kind"] = "tours"
         ctx["items"] = rows
         return templates.TemplateResponse(request, "directory.html", ctx)
 
     @router.get(f"{prefix}/about", response_class=HTMLResponse)
     def page_about(request: Request):
-        ctx = _ctx(request, lang, "/about", f"{get_translations(lang)['about']} — KVM Pulse")
+        ctx = _ctx(request, lang, "/about", f"{get_translations(lang)['about']} — CMI")
         ctx["info_kind"] = "about"
         return templates.TemplateResponse(request, "info.html", ctx)
 
     @router.get(f"{prefix}/manual", response_class=HTMLResponse)
     def page_manual(request: Request):
-        ctx = _ctx(request, lang, "/manual", f"{get_translations(lang)['manual']} — KVM Pulse")
+        ctx = _ctx(request, lang, "/manual", f"{get_translations(lang)['manual']} — CMI")
         ctx["info_kind"] = "manual"
+        return templates.TemplateResponse(request, "info.html", ctx)
+
+    @router.get(f"{prefix}/methodology", response_class=HTMLResponse)
+    def page_methodology(request: Request):
+        title = {"en": "Methodology", "ru": "Методология", "uz": "Metodologiya"}[lang]
+        ctx = _ctx(request, lang, "/methodology", f"{title} — CMI")
+        ctx["info_kind"] = "methodology"
+        with db_session() as conn:
+            ctx["hs_mappings"] = [dict(r) for r in conn.execute("SELECT hm.*, m.symbol FROM hs_mapping hm JOIN minerals m ON m.id=hm.mineral_id ORDER BY m.symbol, hm.hs_code LIMIT 100").fetchall()]
+            ctx["crit_lists"] = [dict(r) for r in conn.execute("SELECT * FROM critical_list ORDER BY issuer, version_year DESC").fetchall()]
+        return templates.TemplateResponse(request, "info.html", ctx)
+
+    @router.get(f"{prefix}/data", response_class=HTMLResponse)
+    def page_data(request: Request):
+        title = {"en": "Open Data & API", "ru": "Открытые данные и API", "uz": "Ochiq ma'lumotlar va API"}[lang]
+        ctx = _ctx(request, lang, "/data", f"{title} — CMI")
+        ctx["info_kind"] = "data"
+        return templates.TemplateResponse(request, "info.html", ctx)
+
+    @router.get(f"{prefix}/changelog", response_class=HTMLResponse)
+    def page_changelog(request: Request):
+        title = {"en": "Data Changelog", "ru": "Журнал версий данных", "uz": "Ma'lumotlar tarixi"}[lang]
+        ctx = _ctx(request, lang, "/changelog", f"{title} — CMI")
+        ctx["info_kind"] = "changelog"
         return templates.TemplateResponse(request, "info.html", ctx)
 
 
@@ -211,7 +241,22 @@ def google_verification():
     return Response("google-site-verification: googledc84bf2788dfeb16.html", media_type="text/html")
 
 
+@router.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return RedirectResponse("/static/img/logo.svg", status_code=301)
+
+
+@router.get("/en/", include_in_schema=False)
+@router.get("/en/{rest:path}", include_in_schema=False)
+def redirect_en_prefix(rest: str = ""):
+    target = f"/{rest}" if rest else "/"
+    return RedirectResponse(target, status_code=301)
+
+
 def _get_base_url(request: Request) -> str:
+    env_url = os.getenv("SITE_URL", "").strip().rstrip("/")
+    if env_url:
+        return env_url
     proto = request.headers.get("x-forwarded-proto", request.url.scheme)
     host = request.headers.get("x-forwarded-host", request.headers.get("host", request.url.netloc))
     return f"{proto}://{host}".rstrip("/")
@@ -229,14 +274,20 @@ def sitemap(request: Request):
     with db_session() as conn:
         minerals = [r["slug"] for r in conn.execute("SELECT slug FROM minerals").fetchall()]
         countries = [r["iso3"] for r in conn.execute("SELECT iso3 FROM countries WHERE iso3 != 'ATA'").fetchall()]
-    urls = ["/", "/ru/", "/uz/", "/compare", "/ru/compare", "/uz/compare", "/minerals", "/countries", "/tours", "/about", "/manual"]
+    urls = []
+    static_paths = ["/", "/compare", "/minerals", "/countries", "/tours", "/about", "/manual", "/methodology", "/data", "/changelog"]
+    regions = ["CA", "EU", "NA", "SA", "ASIA", "EUR", "AFR", "OCE", "ME"]
     for pref in ("", "/ru", "/uz"):
+        for p in static_paths:
+            urls.append(f"{pref}{p}")
+        for rg in regions:
+            urls.append(f"{pref}/region/{rg}")
         for s in minerals:
             urls.append(f"{pref}/mineral/{s}")
         for c in countries:
             urls.append(f"{pref}/country/{c}")
     xml = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     for u in urls:
-        xml.append(f"  <url><loc>{base}{u}</loc></url>")
+        xml.append(f"  <url><loc>{base}{u}</loc><lastmod>2026-12-09</lastmod></url>")
     xml.append("</urlset>")
     return Response("\n".join(xml), media_type="application/xml")

@@ -14,6 +14,82 @@
       <li><strong>Central Asia Registries</strong> — UZB, KAZ, KGZ, TJK, TKM</li>
     </ul>
   </div>
+  {% elif info_kind == 'methodology' %}
+  <div class="card">
+    <h1 style="margin-top:0;">{{ t.methodology }}</h1>
+    <p style="color:var(--text-secondary);">{{ t.about_intro }}</p>
+    <h3>{% if lang == 'ru' %}Формулы и определения{% elif lang == 'uz' %}Formulalar va ta'riflar{% else %}Formulas & Definitions{% endif %}</h3>
+    <ul>
+      <li><strong>HHI (0–10 000):</strong> <code>HHI = Σ (share_i)²</code>. &lt;1000 — {{ t.hhi_low }}, 1000–1800 — {{ t.hhi_moderate }}, &gt;1800 — {{ t.hhi_high }} (DOJ/FTC 2023).</li>
+      <li><strong>{{ t.dep_simulator_title }}:</strong> <code>import_share(buyer, exporter) = imports(buyer ← exporter) / imports(buyer ← World) × 100%</code>.</li>
+      <li><strong>{{ t.manual_withheld }}</strong></li>
+      <li><strong>{{ t.weight_completeness }}:</strong> <code>records_with_net_weight / total_records_in_year × 100%</code>.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0; font-size:20px;">{% if lang == 'ru' %}Справочник списков критичности{% elif lang == 'uz' %}Muhim minerallar ro'yxatlari{% else %}Critical Minerals Lists{% endif %}</h2>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead><tr><th>ID</th><th>{% if lang == 'ru' %}Название{% elif lang == 'uz' %}Nomi{% else %}Title{% endif %}</th><th>{{ t.year_col }}</th><th>{{ t.source_label }}</th></tr></thead>
+        <tbody>
+          {% for cl in crit_lists %}
+          <tr>
+            <td class="mono">{{ cl.id }}</td>
+            <td>{{ cl['title_' ~ lang] or cl.title_en }}</td>
+            <td class="mono">{{ cl.version_year }}</td>
+            <td><a href="{{ cl.source_url }}" target="_blank" rel="noopener">{{ cl.source_url }}</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0; font-size:20px;">{% if lang == 'ru' %}Маппинг кодов HS → форма продукта{% elif lang == 'uz' %}HS kodlari → mahsulot shakli{% else %}HS Code Mapping{% endif %}</h2>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead><tr><th>{{ t.mineral_col }}</th><th>{{ t.hs_code }}</th><th>{{ t.form }}</th><th>Description</th></tr></thead>
+        <tbody>
+          {% for hm in hs_mappings %}
+          <tr>
+            <td class="mono">{{ hm.symbol }}</td>
+            <td class="mono">{{ hm.hs_code }}</td>
+            <td>{{ t['form_' ~ hm.stage_form] or hm.stage_form }}</td>
+            <td style="color:var(--text-secondary);">{{ hm.description_en }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% elif info_kind == 'data' %}
+  <div class="card">
+    <h1 style="margin-top:0;">{{ t.open_data }}</h1>
+    <p style="color:var(--text-secondary);">{% if lang == 'ru' %}Полная выгрузка нормализованных данных цепочек поставок (CC BY 4.0) и публичный REST API.{% elif lang == 'uz' %}To'liq normallashtirilgan ma'lumotlar bazasi (CC BY 4.0) va ochiq REST API.{% else %}Full normalized supply-chain dataset (CC BY 4.0) and public REST API.{% endif %}</p>
+    <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:16px;">
+      <a class="btn btn-primary" href="/api/v1/export.csv">⬇ CSV (v{{ data_version or '2026.12' }})</a>
+      <a class="btn" href="/api/export.xlsx?page=map&lang={{ lang }}">⬇ Excel (.xlsx)</a>
+      <a class="btn" href="/api/docs" target="_blank">REST API (Swagger / OpenAPI) →</a>
+    </div>
+  </div>
+  {% elif info_kind == 'changelog' %}
+  <div class="card">
+    <h1 style="margin-top:0;">{{ t.changelog }}</h1>
+    <div style="padding:12px 0; border-bottom:1px solid var(--border-subtle);">
+      <div class="label-mono" style="color:var(--accent);">v2026.12 · 2026-12-09</div>
+      <ul style="margin:8px 0 0;">
+        <li>US 2025 Final Critical Minerals List aligned to 60 minerals (USGS Federal Register, Nov 7, 2025), including Uranium (U), Silver (Ag), Lead (Pb), MetCoal, and heavy REEs.</li>
+        <li>Deduplicated UN Comtrade trade flows (unique key constraint) and fixed buyer dependency import share calculation.</li>
+        <li>DOJ/FTC 2023 HHI scale (0–10,000), Dual-Mode Swiss Minimal UI, Open Data CSV &amp; Methodology pages.</li>
+      </ul>
+    </div>
+    <div style="padding:12px 0;">
+      <div class="label-mono" style="color:var(--text-muted);">v2026.11 · 2026-11-25</div>
+      <ul style="margin:8px 0 0;">
+        <li>Initial public release with 55 minerals, 176 countries, 4 supply-chain stages.</li>
+      </ul>
+    </div>
+  </div>
   {% else %}
   <div class="card">
     <h1 style="margin-top:0;">{{ t.manual }}</h1>

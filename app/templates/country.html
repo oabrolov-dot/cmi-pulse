@@ -51,7 +51,7 @@
             <td class="mono">{{ s.year }}</td>
             <td class="mono" title="Original: {{ s.original_value }} {{ s.original_unit }}">
               {% if s.status == 'withheld' %}
-                <span class="status-withheld" title="{{ t.withheld_tooltip }}">Withheld</span>
+                <span class="status-withheld" title="{{ t.withheld_tooltip }}">{{ t.withheld_label }}</span>
               {% elif s.status == 'na' %}
                 <span class="status-na">{{ t.na }}</span>
               {% elif s.status == 'below' %}
@@ -92,7 +92,12 @@
           <span class="chip notranslate" translate="no">{{ item.symbol }}</span>
         </div>
         <div class="mono" style="font-size:12px; color:var(--text-secondary); margin-top:6px;">
-          {{ t.mining }}: <strong style="color:var(--accent)">{{ "%.1f"|format(item.mining_share) }}%</strong> → {{ t.processing }}: <strong>{{ "%.1f"|format(item.processing_share) }}%</strong>
+          {{ t.mining }}: <strong style="color:var(--accent)">{{ "%.1f"|format(item.mining_share) }}%</strong> →
+          {% if item.processing_share is none %}
+            <span style="color:var(--text-muted);">{{ t.processing_na }}</span>
+          {% else %}
+            {{ t.processing }}: <strong>{{ "%.1f"|format(item.processing_share) }}%</strong>
+          {% endif %}
         </div>
       </a>
       {% endfor %}
@@ -106,7 +111,7 @@
       {% for d in profile.deposits %}
         <div style="padding:8px 0; border-bottom:1px solid var(--border-subtle);">
           <div style="font-weight:600;">{{ d.name }}</div>
-          <div style="font-size:12px; color:var(--text-secondary);">{{ d.status }} · {{ d.operator }} · {{ d.capacity or '—' }} {{ d.unit }}</div>
+          <div style="font-size:12px; color:var(--text-secondary);">{{ d.status }} · {{ d.operator }} · {% if d.capacity %}{{ "{:,.0f}".format(d.capacity) }} {{ d.unit }}{% else %}{{ t.capacity_undisclosed }}{% endif %}</div>
         </div>
       {% else %}
         <div style="color:var(--text-muted);">{{ t.na }}</div>
@@ -117,7 +122,7 @@
       {% for f in profile.facilities %}
         <div style="padding:8px 0; border-bottom:1px solid var(--border-subtle);">
           <div style="font-weight:600;">{{ f.name }}</div>
-          <div style="font-size:12px; color:var(--text-secondary);">{{ f.type }} · {{ f.capacity or '—' }} {{ f.unit }}</div>
+          <div style="font-size:12px; color:var(--text-secondary);">{{ f.type }} · {% if f.capacity %}{{ "{:,.0f}".format(f.capacity) }} {{ f.unit }}{% else %}{{ t.capacity_undisclosed }}{% endif %}</div>
         </div>
       {% endfor %}
       {% for r in profile.restrictions %}

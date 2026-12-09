@@ -17,7 +17,7 @@
       {% if profile.available_years %}
       <form method="get" action="{{ prefix }}/mineral/{{ m.slug }}" style="display:flex; align-items:center; gap:6px;">
         <select name="year" onchange="this.form.submit()" aria-label="{{ t.year_col }}" style="height:40px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--border-strong); border-radius:8px; padding:0 10px; font-family:var(--font-mono);">
-          <option value="0">{{ t.year_col }}: Latest</option>
+          <option value="0">{{ t.year_col }}: {{ t.latest }}</option>
           {% for yr in profile.available_years %}
             <option value="{{ yr }}" {{ 'selected' if profile.selected_year == yr else '' }}>{{ yr }}</option>
           {% endfor %}
@@ -28,26 +28,32 @@
     </div>
   </div>
 
-  <!-- HHI Supply Concentration Risk KPIs -->
+  <!-- HHI Supply Concentration Risk KPIs (DATA-06: 0-10,000 scale, DOJ/FTC thresholds) -->
   <div class="kpi-grid">
-    <div class="kpi-card">
-      <div class="label-mono" style="color:var(--text-secondary)">{{ t.hhi_mining }}</div>
+    <div class="kpi-card" title="HHI = Σ (share_i)² · <1000 {{ t.hhi_low }}, 1000–1800 {{ t.hhi_moderate }}, >1800 {{ t.hhi_high }}">
+      <div class="label-mono" style="color:var(--text-secondary)">{{ t.hhi_mining }} ({{ m.hhi_mining.year if m.hhi_mining else '' }})</div>
       <div class="kpi-val" style="color:{{ 'var(--critical)' if m.hhi_mining and m.hhi_mining.level in ('critical','high') else 'var(--accent)' }}">
-        {{ (m.hhi_mining.score ~ ' / 100') if m.hhi_mining else t.na }}
+        {{ (m.hhi_mining.score_10k ~ ' / 10 000') if m.hhi_mining else t.na }}
       </div>
-      <div class="label-mono" style="font-size:10px; color:var(--text-muted);">{{ m.hhi_mining.level if m.hhi_mining else '' }}</div>
+      <div class="label-mono" style="font-size:11px; color:var(--text-muted);">
+        {{ t['hhi_' ~ m.hhi_mining.level] if m.hhi_mining else '' }}
+        {% if m.hhi_mining and m.hhi_mining.has_withheld %} · ⚠ W{% endif %}
+      </div>
     </div>
-    <div class="kpi-card">
-      <div class="label-mono" style="color:var(--text-secondary)">{{ t.hhi_processing }}</div>
+    <div class="kpi-card" title="HHI = Σ (share_i)² · <1000 {{ t.hhi_low }}, 1000–1800 {{ t.hhi_moderate }}, >1800 {{ t.hhi_high }}">
+      <div class="label-mono" style="color:var(--text-secondary)">{{ t.hhi_processing }} ({{ m.hhi_processing.year if m.hhi_processing else '' }})</div>
       <div class="kpi-val" style="color:{{ 'var(--critical)' if m.hhi_processing and m.hhi_processing.level in ('critical','high') else 'var(--accent)' }}">
-        {{ (m.hhi_processing.score ~ ' / 100') if m.hhi_processing else t.na }}
+        {{ (m.hhi_processing.score_10k ~ ' / 10 000') if m.hhi_processing else t.na }}
       </div>
-      <div class="label-mono" style="font-size:10px; color:var(--text-muted);">{{ m.hhi_processing.level if m.hhi_processing else '' }}</div>
+      <div class="label-mono" style="font-size:11px; color:var(--text-muted);">
+        {{ t['hhi_' ~ m.hhi_processing.level] if m.hhi_processing else '' }}
+        {% if m.hhi_processing and m.hhi_processing.has_withheld %} · ⚠ W{% endif %}
+      </div>
     </div>
     <div class="kpi-card">
       <div class="label-mono" style="color:var(--text-secondary)">{{ t.view_cite }}</div>
       <div style="margin-top:8px;">
-        <button class="btn" id="copyMineralCiteBtn" type="button">APA Citation</button>
+        <button class="btn" id="openMineralCiteBtn" type="button">{{ t.citation }} (APA / BibTeX)</button>
       </div>
     </div>
   </div>
@@ -58,27 +64,34 @@
     <div class="chain-grid">
       {% for st_key, st_label in [('reserves', t.reserves), ('resources', t.resources), ('mining', t.mining), ('processing', t.processing)] %}
       {% set st_data = profile.stages[st_key] %}
+      {% set valid_items = st_data['items'] | rejectattr('status', 'equalto', 'na') | list %}
       <div class="chain-col">
         <div class="label-mono" style="color:var(--accent); margin-bottom:8px;">{{ st_label }} · {{ st_data.year }}</div>
         {% if st_data.withheld_top3_warning %}
           <div style="font-size:11px; color:var(--warning); margin-bottom:8px;">⚠ {{ t.withheld_top3_warn }}</div>
         {% endif %}
-        {% for item in st_data['items'][:5] %}
-          <div style="display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px solid var(--border-subtle); font-size:13px;">
-            <a href="{{ prefix }}/country/{{ item.country_iso3 }}" style="color:var(--text-primary);">{{ item.country_name }}</a>
-            <span class="mono">
-              {% if item.status == 'withheld' %}
-                <span class="status-withheld" title="{{ t.withheld_tooltip }}">Withheld</span>
-              {% elif item.status == 'na' %}
-                <span class="status-na">{{ t.na }}</span>
-              {% else %}
-                {{ ("%.1f"|format(item.share_pct)) if item.share_pct is not none else '—' }}%
-              {% endif %}
-            </span>
+        {% if st_key == 'resources' and not valid_items %}
+          <div style="color:var(--text-muted); font-size:12px;">
+            {% if lang == 'ru' %}USGS не публикует ресурсы по странам для этого минерала{% elif lang == 'uz' %}USGS bu mineral bo'yicha mamlakatlar kesimida resurslarni e'lon qilmaydi{% else %}USGS does not publish country-level resources for this mineral{% endif %}
           </div>
         {% else %}
-          <div style="color:var(--text-muted); font-size:12px;">{{ t.na }}</div>
-        {% endfor %}
+          {% for item in st_data['items'][:5] %}
+            <div style="display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px solid var(--border-subtle); font-size:13px;">
+              <a href="{{ prefix }}/country/{{ item.country_iso3 }}" style="color:var(--text-primary);">{{ item.country_name }}</a>
+              <span class="mono">
+                {% if item.status == 'withheld' %}
+                  <span class="status-withheld" title="{{ t.withheld_tooltip }}">{{ t.withheld_label }}</span>
+                {% elif item.status == 'na' %}
+                  <span class="status-na">{{ t.na }}</span>
+                {% else %}
+                  {{ ("%.1f"|format(item.share_pct)) if item.share_pct is not none else '—' }}%
+                {% endif %}
+              </span>
+            </div>
+          {% else %}
+            <div style="color:var(--text-muted); font-size:12px;">{{ t.na }}</div>
+          {% endfor %}
+        {% endif %}
         <div style="font-size:11px; color:var(--text-muted); margin-top:8px;">{{ t.source_label }}: {{ st_data.source }} ({{ st_data.unit }})</div>
       </div>
       {% endfor %}
@@ -90,20 +103,33 @@
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <h3 style="margin:0;">{{ t.mining }} (%)</h3>
-        <a class="btn btn-icon" href="/api/export.xlsx?page=mineral&lang={{ lang }}&mineral={{ m.id }}&stage=mining" title="{{ t.download_xlsx }}">⬇</a>
+        <a class="btn btn-icon" href="/api/export.xlsx?page=mineral&lang={{ lang }}&mineral={{ m.id }}&stage=mining" title="{{ t.download_xlsx }}" aria-label="{{ t.download_xlsx }}">⬇</a>
       </div>
-      <div id="chartMining" style="height:280px; margin-top:10px;"></div>
+      {% if profile.stages.mining['items'] | rejectattr('status', 'equalto', 'na') | list %}
+        <div id="chartMining" role="img" aria-label="{{ m.name }} — {{ t.mining }} (%)" style="height:280px; margin-top:10px;"></div>
+      {% else %}
+        <div style="padding:32px 0; color:var(--text-muted); font-size:13px;">{{ t.na }} · <a href="{{ prefix }}/methodology">{{ t.methodology }}</a></div>
+      {% endif %}
     </div>
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <h3 style="margin:0;">{{ t.processing }} (%)</h3>
-        <a class="btn btn-icon" href="/api/export.xlsx?page=mineral&lang={{ lang }}&mineral={{ m.id }}&stage=processing" title="{{ t.download_xlsx }}">⬇</a>
+        <a class="btn btn-icon" href="/api/export.xlsx?page=mineral&lang={{ lang }}&mineral={{ m.id }}&stage=processing" title="{{ t.download_xlsx }}" aria-label="{{ t.download_xlsx }}">⬇</a>
       </div>
-      <div id="chartProcessing" style="height:280px; margin-top:10px;"></div>
+      {% if profile.stages.processing['items'] | rejectattr('status', 'equalto', 'na') | list %}
+        <div id="chartProcessing" role="img" aria-label="{{ m.name }} — {{ t.processing }} (%)" style="height:280px; margin-top:10px;"></div>
+      {% else %}
+        <div style="padding:32px 0; color:var(--text-muted); font-size:13px;">{{ t.na }} · <a href="{{ prefix }}/methodology">{{ t.methodology }}</a></div>
+      {% endif %}
     </div>
     <div class="card">
       <h3 style="margin:0;">{{ t.price_5y }}</h3>
-      <div id="chartPrices" style="height:280px; margin-top:10px;"></div>
+      {% if profile.prices %}
+        <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">{{ profile.prices[0].unit }} · {{ t.source_label }}: {{ profile.prices[0].source }}</div>
+        <div id="chartPrices" role="img" aria-label="{{ m.name }} — {{ t.price_5y }}" style="height:260px; margin-top:8px;"></div>
+      {% else %}
+        <div style="padding:32px 0; color:var(--text-muted); font-size:13px;">{{ t.na }}</div>
+      {% endif %}
     </div>
   </div>
 
@@ -132,8 +158,10 @@
   <div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:12px;">
       <div>
-        <h3 style="margin:0;">{{ t.trade }} (UN Comtrade)</h3>
-        <div style="font-size:12px; color:var(--text-secondary);">{{ t.weight_completeness }}: {{ profile.trade.weight_completeness_pct }}%</div>
+        <h3 style="margin:0;">{{ t.trade }} (UN Comtrade){% if profile.trade.trade_year %} · {{ profile.trade.trade_year }}{% endif %}</h3>
+        {% if profile.trade.weight_completeness_pct is not none %}
+          <div style="font-size:12px; color:var(--text-secondary);" title="Records with non-null net weight / total records">{{ t.weight_completeness }}: {{ profile.trade.weight_completeness_pct }}%</div>
+        {% endif %}
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
         <div class="list-chips" id="formFilterChips">
@@ -153,22 +181,54 @@
         </div>
       </div>
     </div>
-    <table class="data-table">
-      <thead>
-        <tr><th>{{ t.exporter }}</th><th>{{ t.importer }}</th><th>{{ t.hs_code }}</th><th>{{ t.form }}</th><th id="tradeValCol">{{ t.value_usd }}</th></tr>
-      </thead>
-      <tbody id="tradeBody">
-        {% for f in profile.trade.flows %}
-        <tr data-form="{{ f.stage_form }}" data-usd="{{ f.value_usd or 0 }}" data-ton="{{ f.element_weight_t or f.net_weight_t or 0 }}">
-          <td><a href="{{ prefix }}/country/{{ f.reporter_iso3 }}">{{ f.reporter_name }}</a></td>
-          <td><a href="{{ prefix }}/country/{{ f.partner_iso3 }}">{{ f.partner_name }}</a></td>
-          <td class="mono notranslate" translate="no">{{ f.hs_code }}</td>
-          <td>{{ f.stage_form }}</td>
-          <td class="mono trade-cell">{{ "{:,.0f}".format(f.value_usd or 0) }} USD</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr><th>{{ t.exporter }}</th><th>{{ t.importer }}</th><th>{{ t.year_col }}</th><th>{{ t.hs_code }}</th><th>{{ t.form }}</th><th id="tradeValCol">{{ t.value_usd }}</th></tr>
+        </thead>
+        <tbody id="tradeBody">
+          {% for f in profile.trade.flows %}
+          <tr data-form="{{ f.stage_form }}" data-usd="{{ f.value_usd or 0 }}" data-ton="{{ f.element_weight_t or f.net_weight_t or 0 }}">
+            <td><a href="{{ prefix }}/country/{{ f.reporter_iso3 }}">{{ f.reporter_name }}</a></td>
+            <td><a href="{{ prefix }}/country/{{ f.partner_iso3 }}">{{ f.partner_name }}</a></td>
+            <td class="mono">{{ f.year }}</td>
+            <td class="mono notranslate" translate="no">{{ f.hs_code }}</td>
+            <td>{{ t['form_' ~ f.stage_form] or f.stage_form }}</td>
+            <td class="mono trade-cell" title="{{ '{:,.0f}'.format(f.value_usd or 0) }} USD">{{ "{:,.0f}".format(f.value_usd or 0) }} USD</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div id="tradeEmptyMsg" style="display:{{ 'block' if not profile.trade.flows else 'none' }}; padding:18px 0; color:var(--text-muted); font-size:13px;">
+      {% if not profile.trade.flows %}
+        {{ t.no_trade_year }}{% if profile.trade.available_years %}: {{ profile.trade.available_years | join(', ') }}{% endif %}
+      {% else %}
+        {{ t.no_trade_form }}
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Citation Modal (BUG-11) -->
+  <div class="modal-backdrop" id="citeModal" role="dialog" aria-modal="true" aria-label="{{ t.citation }}">
+    <div class="modal-card" style="padding:20px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <span class="label-mono" style="color:var(--accent)">{{ t.citation }}</span>
+        <button class="btn btn-icon" id="closeCiteBtn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <div class="label-mono" style="color:var(--text-muted); margin-bottom:4px;">APA</div>
+          <pre id="citeApaText" style="white-space:pre-wrap; margin:0; padding:10px; background:var(--bg-base); border:1px solid var(--border-subtle); border-radius:8px; font-size:12px; color:var(--text-primary);"></pre>
+          <button class="btn" id="copyApaBtn" type="button" style="margin-top:6px; height:30px; font-size:12px;">Copy APA</button>
+        </div>
+        <div>
+          <div class="label-mono" style="color:var(--text-muted); margin-bottom:4px;">BibTeX</div>
+          <pre id="citeBibText" style="white-space:pre-wrap; margin:0; padding:10px; background:var(--bg-base); border:1px solid var(--border-subtle); border-radius:8px; font-size:12px; color:var(--text-primary);"></pre>
+          <button class="btn" id="copyBibBtn" type="button" style="margin-top:6px; height:30px; font-size:12px;">Copy BibTeX</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div class="card">
@@ -193,14 +253,26 @@
     window.renderPriceChart("chartPrices", prices);
     if (historyData.length) window.renderHistoryChart("chartHistory", historyData);
 
-    // APA Citation copy
-    document.getElementById("copyMineralCiteBtn")?.addEventListener("click", async () => {
-      const text = `CMI (Critical Minerals Intelligence). (2026). {{ profile.mineral.name }} ({{ profile.mineral.symbol }}) Supply Chain Profile. Sources: USGS MCS, IEA, UN Comtrade. ${window.location.href}`;
-      await navigator.clipboard?.writeText(text);
+    // Citation Modal (BUG-11)
+    const citeModal = document.getElementById("citeModal");
+    const apaText = `CMI — Critical Minerals Intelligence. (2026). {{ profile.mineral.name }} ({{ profile.mineral.symbol }}): Supply Chain Profile, {{ profile.selected_year or 2025 }} [Dataset, v{{ data_version or '2026.12' }}]. ${window.location.href}`;
+    const bibText = `@dataset{cmi_{{ profile.mineral.id }}_{{ profile.selected_year or 2025 }},\n  author = {CMI — Critical Minerals Intelligence},\n  title = { {{ profile.mineral.name }} ({{ profile.mineral.symbol }}) Supply Chain Profile },\n  year = {2026},\n  version = { {{ data_version or '2026.12' }} },\n  url = {${window.location.href}}\n}`;
+    document.getElementById("openMineralCiteBtn")?.addEventListener("click", () => {
+      document.getElementById("citeApaText").textContent = apaText;
+      document.getElementById("citeBibText").textContent = bibText;
+      citeModal?.classList.add("open");
+    });
+    document.getElementById("closeCiteBtn")?.addEventListener("click", () => citeModal?.classList.remove("open"));
+    document.getElementById("copyApaBtn")?.addEventListener("click", async () => {
+      await navigator.clipboard?.writeText(apaText);
+      window.showToast(window.KVM_I18N.link_copied || "Copied");
+    });
+    document.getElementById("copyBibBtn")?.addEventListener("click", async () => {
+      await navigator.clipboard?.writeText(bibText);
       window.showToast(window.KVM_I18N.link_copied || "Copied");
     });
 
-    // Buyer dependency simulator
+    // Buyer dependency simulator (BUG-02: clean non-duplicated import share)
     const simSelect = document.getElementById("simExporterSelect");
     const simBox = document.getElementById("simResults");
     if (simSelect && buyerDeps.length) {
@@ -213,7 +285,8 @@
           <div class="kpi-card">
             <div class="label-mono" style="color:var(--warning)">${d.importer_name} (${d.importer_iso3})</div>
             <div class="kpi-val" style="font-size:20px;">${window.formatNum(d.dependency_pct, 1)}%</div>
-            <div style="font-size:11px; color:var(--text-secondary);">Import share from ${d.exporter_name}</div>
+            <div style="font-size:12px; color:var(--text-secondary);">${window.KVM_I18N.import_share_from || "Import share from"} ${d.exporter_name}</div>
+            <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">${d.year || ""} · ${d.unit} · HS ${(d.hs_codes || []).join(", ")} · UN Comtrade</div>
           </div>
         `).join("");
       }
@@ -221,30 +294,42 @@
       renderSim();
     }
 
-    // Trade filters (Form + Export/Import + USD/Tonnes)
+    // Trade filters (Form + Export/Import + USD/Tonnes + BUG-09/BUG-10)
     let activeForm = "all";
     let tradeUnit = "usd";
+    let tradeFlowView = "export";
     const usdBtn = document.getElementById("tradeUsdBtn");
     const tonBtn = document.getElementById("tradeTonBtn");
     const expBtn = document.getElementById("tradeExpBtn");
     const impBtn = document.getElementById("tradeImpBtn");
     const colHead = document.getElementById("tradeValCol");
+    const emptyMsg = document.getElementById("tradeEmptyMsg");
 
     function applyTradeView() {
-      usdBtn.classList.toggle("active", tradeUnit === "usd");
-      tonBtn.classList.toggle("active", tradeUnit === "ton");
-      colHead.textContent = tradeUnit === "usd" ? (window.KVM_I18N.value_usd || "Value (USD)") : (window.KVM_I18N.weight_t || "Weight (t)");
+      usdBtn?.classList.toggle("active", tradeUnit === "usd");
+      tonBtn?.classList.toggle("active", tradeUnit === "ton");
+      if (colHead) {
+        colHead.textContent = tradeUnit === "usd" ? (window.KVM_I18N.value_usd || "Value (USD)") : (window.KVM_I18N.weight_t || "Weight (t)");
+      }
+      let visibleCount = 0;
       document.querySelectorAll("#tradeBody tr").forEach((tr) => {
         const okForm = activeForm === "all" || tr.dataset.form === activeForm;
         tr.style.display = okForm ? "" : "none";
+        if (okForm) visibleCount += 1;
         const val = parseFloat(tradeUnit === "usd" ? tr.dataset.usd : tr.dataset.ton);
-        tr.querySelector(".trade-cell").textContent = `${window.formatNum(val, 1)} ${tradeUnit === "usd" ? "USD" : "t"}`;
+        const cell = tr.querySelector(".trade-cell");
+        if (cell) {
+          cell.textContent = tradeUnit === "usd" ? window.formatCompactUsd(val) : `${window.formatNum(val, 0)} t`;
+        }
       });
+      if (emptyMsg) {
+        emptyMsg.style.display = visibleCount === 0 ? "block" : "none";
+      }
     }
     usdBtn?.addEventListener("click", () => { tradeUnit = "usd"; applyTradeView(); });
     tonBtn?.addEventListener("click", () => { tradeUnit = "ton"; applyTradeView(); });
-    expBtn?.addEventListener("click", () => { expBtn.classList.add("active"); impBtn.classList.remove("active"); });
-    impBtn?.addEventListener("click", () => { impBtn.classList.add("active"); expBtn.classList.remove("active"); });
+    expBtn?.addEventListener("click", () => { tradeFlowView = "export"; expBtn.classList.add("active"); impBtn?.classList.remove("active"); applyTradeView(); });
+    impBtn?.addEventListener("click", () => { tradeFlowView = "import"; impBtn.classList.add("active"); expBtn?.classList.remove("active"); applyTradeView(); });
     document.querySelectorAll("#formFilterChips .chip").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll("#formFilterChips .chip").forEach((b) => b.classList.toggle("active", b === btn));
@@ -252,6 +337,7 @@
         applyTradeView();
       });
     });
+    applyTradeView();
   });
 </script>
 {% endblock %}

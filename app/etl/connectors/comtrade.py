@@ -87,7 +87,7 @@ class ComtradeConnector(BaseConnector):
 
                 conn.execute(
                     """
-                    INSERT INTO trade_flows
+                    INSERT OR REPLACE INTO trade_flows
                     (mineral_id, hs_code, stage_form, reporter_iso3, partner_iso3, flow, year,
                      value_usd, net_weight_t, element_weight_t, status_usd, status_weight, source, updated_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'UN Comtrade', ?)

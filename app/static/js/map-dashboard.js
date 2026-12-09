@@ -87,15 +87,16 @@
     };
 
     const lat = parseFloat(params.get("lat")) || 24;
-    const lon = parseFloat(params.get("lon")) || 20;
-    const zoom = parseFloat(params.get("zoom")) || 1.85;
+    const lat = parseFloat(params.get("lat")) || 18;
+    const lon = parseFloat(params.get("lon")) || 15;
+    const zoom = parseFloat(params.get("zoom")) || 1.35;
 
     map = new maplibregl.Map({
       container: "map",
       style: darkStyle,
       center: [lon, lat],
       zoom: zoom,
-      minZoom: 1.5,
+      minZoom: 1.0,
       maxZoom: 10,
       scrollZoom: false,
       renderWorldCopies: false,
@@ -534,15 +535,11 @@
       });
     });
 
-    // Stage switcher (Reserves / Mining / Processing / Trade)
+    // Stage switcher (Reserves / Mining / Processing / Trade) — BUG-16: independent of Explore/Analyze mode
     document.querySelectorAll("[data-stage]").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.stage === state.stage);
       btn.addEventListener("click", () => {
         state.stage = btn.dataset.stage;
-        state.mode = "analyze";
-        document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b.dataset.mode === "analyze"));
-        document.getElementById("mapDim")?.classList.add("active");
-        document.getElementById("layersSidebar")?.classList.remove("collapsed");
         document.querySelectorAll("[data-stage]").forEach((b) => b.classList.toggle("active", b === btn));
         if (state.stage === "trade") {
           state.layers.add("trade");

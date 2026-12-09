@@ -117,12 +117,12 @@
             <td>{{ r.mineral_name }} (<span class="notranslate" translate="no">{{ r.mineral_symbol }}</span>)</td>
             <td class="label-mono">{{ r.stage }}</td>
             <td class="mono">
-              {% if r.a.status == 'withheld' %}<span class="status-withheld" title="{{ t.withheld_tooltip }}">Withheld</span>
+              {% if r.a.status == 'withheld' %}<span class="status-withheld" title="{{ t.withheld_tooltip }}">{{ t.withheld_label }}</span>
               {% elif r.a.status == 'na' %}<span class="status-na">{{ t.na }}</span>
               {% else %}{{ ("%.1f"|format(r.a.share_pct)) ~ '%' if r.a.share_pct is not none else '—' }}{% endif %}
             </td>
             <td class="mono">
-              {% if r.b.status == 'withheld' %}<span class="status-withheld" title="{{ t.withheld_tooltip }}">Withheld</span>
+              {% if r.b.status == 'withheld' %}<span class="status-withheld" title="{{ t.withheld_tooltip }}">{{ t.withheld_label }}</span>
               {% elif r.b.status == 'na' %}<span class="status-na">{{ t.na }}</span>
               {% else %}{{ ("%.1f"|format(r.b.share_pct)) ~ '%' if r.b.share_pct is not none else '—' }}{% endif %}
             </td>
@@ -139,25 +139,28 @@
   <!-- Bilateral Trade -->
   <div class="card">
     <h3 style="margin-top:0;">{{ t.bilateral_trade }}</h3>
+    <div class="table-scroll">
     <table class="data-table">
-      <thead><tr><th>{{ t.reporter }}</th><th>{{ t.partner }}</th><th>{{ t.mineral_col }}</th><th>{{ t.hs_code }}</th><th>{{ t.value_usd }}</th><th>{{ t.weight_t }}</th></tr></thead>
+      <thead><tr><th>{{ t.reporter }}</th><th>{{ t.partner }}</th><th>{{ t.mineral_col }}</th><th>{{ t.hs_code }}</th><th>{{ t.year_col }}</th><th>{{ t.value_usd }}</th><th>{{ t.weight_t }}</th></tr></thead>
       <tbody>
         {% for f in compare_data.bilateral_trade %}
         <tr>
-          <td>{{ f.reporter_iso3 }}</td>
-          <td>{{ f.partner_iso3 }}</td>
+          <td><a href="{{ prefix }}/country/{{ f.reporter_iso3 }}">{{ f.reporter_name or f.reporter_iso3 }}</a></td>
+          <td><a href="{{ prefix }}/country/{{ f.partner_iso3 }}">{{ f.partner_name or f.partner_iso3 }}</a></td>
           <td>{{ f.mineral_name }}</td>
           <td class="mono">{{ f.hs_code }}</td>
-          <td class="mono">{{ "{:,.0f}".format(f.value_usd or 0) }}</td>
-          <td class="mono">{{ "{:,.1f}".format(f.net_weight_t or 0) }}</td>
+          <td class="mono">{{ f.year }}</td>
+          <td class="mono">{{ "{:,.0f}".format(f.value_usd or 0) }} USD</td>
+          <td class="mono">{{ "{:,.0f}".format(f.net_weight_t or 0) }} t</td>
         </tr>
         {% else %}
-        <tr><td colspan="6" style="color:var(--text-muted); padding:16px;">
+        <tr><td colspan="7" style="color:var(--text-muted); padding:16px;">
           {{ t.na }} — <a href="{{ prefix }}/compare?a={{ a }}&b={{ b }}&mineral=all">{{ t.all_minerals }}</a>
         </td></tr>
         {% endfor %}
       </tbody>
     </table>
+    </div>
   </div>
 </main>
 {% endblock %}
