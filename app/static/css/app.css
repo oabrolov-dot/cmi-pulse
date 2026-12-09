@@ -6,6 +6,7 @@ html, body {
   margin: 0;
   padding: 0;
   height: auto;
+  overflow-x: clip;
   background: var(--bg-base);
   color: var(--text-primary);
   font-family: var(--font-sans);
@@ -21,11 +22,10 @@ html, body {
 
 .label-mono {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 16px;
   font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.01em;
 }
 
 a {
@@ -128,8 +128,32 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .lang-switch a.active {
   background: var(--accent);
-  color: #0A0E14;
+  color: var(--accent-ink);
   font-weight: 600;
+}
+
+/* Theme toggle (Dual Mode) */
+.theme-toggle {
+  border-color: var(--border-subtle);
+  color: var(--text-secondary);
+}
+.theme-toggle:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+[data-theme="dark"] .theme-toggle .icon-moon,
+:root .theme-toggle .icon-moon {
+  display: none;
+}
+[data-theme="dark"] .theme-toggle .icon-sun,
+:root .theme-toggle .icon-sun {
+  display: block;
+}
+[data-theme="light"] .theme-toggle .icon-sun {
+  display: none;
+}
+[data-theme="light"] .theme-toggle .icon-moon {
+  display: block;
 }
 
 .btn {
@@ -153,17 +177,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .btn-primary {
   height: 40px;
   background: var(--accent);
-  color: #0A0E14;
+  color: var(--accent-ink);
   border-color: var(--accent);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
 }
 .btn-primary:hover {
   background: var(--accent-hover);
-  color: #0A0E14;
+  color: var(--accent-ink);
 }
 .btn-icon {
   width: 36px;
@@ -172,16 +194,85 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   justify-content: center;
 }
 
-/* Map hero container (allows smooth scrolling down to analytics sections below) */
+/* Swiss Minimal Editorial Story-First Hero */
+.editorial-hero {
+  max-width: 1440px;
+  margin: 56px auto 0;
+  padding: 40px 24px 28px;
+}
+.editorial-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 32px;
+  align-items: end;
+}
+.hero-title {
+  margin: 0;
+  font-size: clamp(32px, 3.8vw, 52px);
+  line-height: 1.06;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  color: var(--text-primary);
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+.hero-sub {
+  margin: 14px 0 0;
+  max-width: 38rem;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--text-secondary);
+}
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 22px;
+}
+.hero-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: var(--bg-surface-solid);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-panel);
+  overflow: hidden;
+}
+.hero-stat {
+  padding: 18px 20px;
+  border-right: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.hero-stat:nth-child(2n) {
+  border-right: none;
+}
+.hero-stat:nth-child(n+3) {
+  border-bottom: none;
+}
+.hero-stat-num {
+  font-size: 26px;
+  line-height: 1.1;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.hero-stat-label {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+/* Framed Map Workspace */
 .map-shell {
   position: relative;
-  width: 100%;
-  height: calc(100vh - 56px);
-  min-height: 600px;
-  margin-top: 56px;
+  width: calc(100% - 48px);
+  max-width: 1392px;
+  height: 76vh;
+  min-height: 580px;
+  margin: 0 auto;
   z-index: var(--z-map);
   overflow: hidden;
-  border-bottom: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-panel);
 }
 #map {
   width: 100%;
@@ -190,7 +281,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .map-dim-overlay {
   position: absolute;
   inset: 0;
-  background: rgba(10, 14, 20, 0.42);
+  background: var(--dim-overlay);
   pointer-events: none;
   opacity: 0;
   transition: opacity var(--dur-panel) var(--ease);
@@ -232,16 +323,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   background: transparent;
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   cursor: pointer;
   white-space: nowrap;
 }
 .dock-seg.active {
   background: var(--accent);
-  color: #0A0E14;
+  color: var(--accent-ink);
   font-weight: 600;
 }
 
@@ -568,15 +657,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   flex-direction: column;
 }
 
-/* Floating monochrome dot-matrix background behind pages */
+/* Remove animated dot-matrix visual noise for Swiss Minimal clarity */
 .dot-matrix-bg {
-  position: fixed;
-  inset: -40px;
-  z-index: 0;
-  pointer-events: none;
-  background-image: radial-gradient(rgba(139, 155, 176, 0.22) 1px, transparent 1px);
-  background-size: 24px 24px;
-  animation: dotDrift 36s linear infinite;
+  display: none;
 }
 @keyframes dotDrift {
   0% { transform: translate3d(0, 0, 0); }
@@ -654,8 +737,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border-bottom: 1px solid var(--border-strong);
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 11px;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 500;
 }
 .data-table td {
   padding: 10px 12px;
@@ -720,7 +803,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   right: 10px !important;
 }
 .maplibregl-ctrl-attrib {
-  background: rgba(17, 24, 35, 0.85) !important;
+  background: var(--bg-surface) !important;
   color: var(--text-secondary) !important;
   font-size: 11px !important;
 }
@@ -753,12 +836,20 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border-top-color: var(--bg-elevated) !important;
 }
 
+/* Scroll-reveal sections (driven by GSAP ScrollTrigger when available) */
+.reveal-section {
+  will-change: transform, opacity;
+}
+
 /* Mobile responsive (<768px) */
 @media (max-width: 767px) {
   .topbar { height: 48px; padding: 0 10px; }
   .search-trigger { width: auto; padding: 0 8px; }
   .search-trigger span.search-label { display: none; }
-  .dock-wrap { top: 56px; width: calc(100% - 16px); flex-direction: column; }
+  .editorial-hero { margin-top: 48px; padding: 28px 16px 20px; }
+  .editorial-hero-grid { grid-template-columns: 1fr; gap: 20px; }
+  .map-shell { width: 100%; border-radius: 0; border-left: none; border-right: none; height: 70vh; min-height: 480px; }
+  .dock-wrap { top: 12px; width: calc(100% - 16px); flex-direction: column; }
   .pill-dock { width: 100%; justify-content: space-between; overflow-x: auto; }
   .mineral-panel { display: none; }
   .layers-sidebar {
@@ -776,10 +867,5 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .bottombar { display: none; }
   .legend-box { left: 8px; bottom: 72px; width: 180px; }
   .chain-grid { grid-template-columns: 1fr; }
-  /* Scroll-reveal sections (driven by GSAP ScrollTrigger when available) */
-.reveal-section {
-  will-change: transform, opacity;
-}
-
-.page-container { padding: 0 16px; }
+  .page-container { padding: 0 16px; }
 }

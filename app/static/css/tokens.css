@@ -1,25 +1,33 @@
-/* KVM Pulse Design System Tokens (Handoff Section 4 + TZ Section 10) */
-:root {
-  /* Base colors */
-  --bg-base: #0A0E14;
-  --bg-surface: rgba(17, 24, 35, 0.88);
-  --bg-surface-solid: #111823;
-  --bg-elevated: #1A2332;
-  --border-subtle: #243042;
-  --border-strong: #34465E;
+/* CMI Pulse — Swiss Minimal Dual-Mode Design System Tokens */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
 
-  --text-primary: #E6EDF5;
-  --text-secondary: #8B9BB0;
-  --text-muted: #5A6B80;
+  /* Neutral Graphite Ramp */
+  --bg-base: #111214;
+  --bg-subtle: #151619;
+  --bg-surface: rgba(22, 23, 27, 0.90);
+  --bg-surface-solid: #17181C;
+  --bg-elevated: #202227;
+  --border-subtle: rgba(237, 237, 237, 0.08);
+  --border-strong: rgba(237, 237, 237, 0.16);
 
+  --text-primary: #EDEDED;
+  --text-secondary: #A1A1A6;
+  --text-muted: #787880;
+
+  /* Single Brand Accent */
   --accent: #2DD4BF;
   --accent-hover: #5EEAD4;
-  --warning: #F5A524;
-  --critical: #F43F5E;
-  --success: #22C55E;
+  --accent-ink: #0B0D0F;
+
+  /* Semantic */
+  --warning: #E5A024;
+  --critical: #E5484D;
+  --success: #4CC38A;
   --info: #3B82F6;
 
-  /* Mineral categories */
+  /* Mineral categories (data-viz only) */
   --min-battery: #22D3EE;
   --min-ree: #A78BFA;
   --min-base: #F97316;
@@ -27,36 +35,42 @@
   --min-pgm: #E5E7EB;
   --min-alloy: #F472B6;
 
-  /* Statuses & Compare (TZ Section 10) */
+  /* Statuses & Compare */
   --status-withheld: repeating-linear-gradient(
     45deg,
-    rgba(90, 107, 128, 0.35),
-    rgba(90, 107, 128, 0.35) 3px,
-    rgba(17, 24, 35, 0.7) 3px,
-    rgba(17, 24, 35, 0.7) 6px
+    rgba(161, 161, 166, 0.25),
+    rgba(161, 161, 166, 0.25) 3px,
+    rgba(23, 24, 28, 0.7) 3px,
+    rgba(23, 24, 28, 0.7) 6px
   );
-  --status-na-border: 1px dashed #34465E;
+  --status-na-border: 1px dashed rgba(237, 237, 237, 0.18);
   --compare-a: #2DD4BF;
   --compare-b: #A78BFA;
 
   /* Choropleth 6 steps */
-  --choro-1: #0F2A3A;
-  --choro-2: #134656;
-  --choro-3: #186674;
-  --choro-4: #1E8A93;
+  --choro-1: #132C33;
+  --choro-2: #164852;
+  --choro-3: #1B6874;
+  --choro-4: #1F8C94;
   --choro-5: #24B0AC;
   --choro-6: #2DD4BF;
+
+  /* Map & Surface Shadows */
+  --map-ocean: #111214;
+  --map-land-empty: #1C1E22;
+  --map-border: #2B2E35;
+  --shadow-popup: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --dim-overlay: rgba(17, 18, 20, 0.48);
 
   /* Typography */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 
-  /* Radii & Shadows */
+  /* Radii */
   --r-chip: 4px;
   --r-btn: 8px;
   --r-panel: 12px;
   --r-pill: 999px;
-  --shadow-popup: 0 8px 24px rgba(0, 0, 0, 0.45);
 
   /* Z-index layers */
   --z-map: 0;
@@ -72,11 +86,64 @@
   /* Motion */
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --dur-ui: 150ms;
-  --dur-panel: 250ms;
+  --dur-panel: 240ms;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Neutral Swiss Paper Ramp */
+  --bg-base: #F6F5F2;
+  --bg-subtle: #EFECE6;
+  --bg-surface: rgba(255, 255, 255, 0.92);
+  --bg-surface-solid: #FFFFFF;
+  --bg-elevated: #ECEAE4;
+  --border-subtle: rgba(23, 23, 23, 0.08);
+  --border-strong: rgba(23, 23, 23, 0.18);
+
+  --text-primary: #171717;
+  --text-secondary: #525252;
+  --text-muted: #737373;
+
+  /* Accessible Mineral Teal on Light Paper (>= 4.5:1) */
+  --accent: #0F766E;
+  --accent-hover: #115E59;
+  --accent-ink: #FFFFFF;
+
+  --warning: #B45309;
+  --critical: #DC2626;
+  --success: #16A34A;
+  --info: #2563EB;
+
+  --status-withheld: repeating-linear-gradient(
+    45deg,
+    rgba(82, 82, 82, 0.16),
+    rgba(82, 82, 82, 0.16) 3px,
+    rgba(255, 255, 255, 0.8) 3px,
+    rgba(255, 255, 255, 0.8) 6px
+  );
+  --status-na-border: 1px dashed rgba(23, 23, 23, 0.22);
+  --compare-a: #0F766E;
+  --compare-b: #6D28D9;
+
+  --choro-1: #D9EFEA;
+  --choro-2: #B2DFD6;
+  --choro-3: #7CC5B8;
+  --choro-4: #43A496;
+  --choro-5: #1B8A7E;
+  --choro-6: #0F766E;
+
+  --map-ocean: #EAE8E1;
+  --map-land-empty: #DFDDD4;
+  --map-border: #C8C4B8;
+  --shadow-popup: 0 10px 28px rgba(23, 23, 23, 0.10);
+  --dim-overlay: rgba(246, 245, 242, 0.56);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root {
+  :root,
+  [data-theme="dark"],
+  [data-theme="light"] {
     --dur-ui: 0ms;
     --dur-panel: 0ms;
   }

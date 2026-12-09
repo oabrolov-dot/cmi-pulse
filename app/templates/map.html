@@ -1,7 +1,37 @@
 {% extends "base.html" %}
 {% block content %}
-<h1 style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap;">{{ t.site_title }}</h1>
-<div class="map-shell">
+<section class="editorial-hero" id="heroSection">
+  <div class="editorial-hero-grid">
+    <div class="editorial-hero-copy">
+      <h1 class="hero-title">{{ t.site_title }}</h1>
+      <p class="hero-sub">{{ t.about_intro }}</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#mapWorkspace">{{ t.explore }}</a>
+        <a class="btn" href="#sec-minerals">{{ t.minerals_dir }} (55)</a>
+      </div>
+    </div>
+    <div class="hero-stats-grid" aria-label="Platform coverage">
+      <div class="hero-stat">
+        <div class="hero-stat-num mono">55</div>
+        <div class="hero-stat-label">{{ t.minerals_dir }}</div>
+      </div>
+      <div class="hero-stat">
+        <div class="hero-stat-num mono">176</div>
+        <div class="hero-stat-label">{{ t.countries_dir }}</div>
+      </div>
+      <div class="hero-stat">
+        <div class="hero-stat-num mono">4</div>
+        <div class="hero-stat-label">{{ t.supply_chain_4_stages }}</div>
+      </div>
+      <div class="hero-stat">
+        <div class="hero-stat-num mono">2015–2025</div>
+        <div class="hero-stat-label">{{ t.year_col }}</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="map-shell" id="mapWorkspace">
   <div id="map"></div>
   <div class="map-dim-overlay" id="mapDim"></div>
 
@@ -10,8 +40,12 @@
   <div class="pill-dock" role="group" aria-label="Map Mode">
     <button class="dock-seg active" data-mode="explore" type="button">{{ t.explore }}</button>
     <button class="dock-seg" data-mode="analyze" type="button">{{ t.analyze }}</button>
-    <button class="btn btn-icon" id="resetLayersBtn" title="{{ t.reset_layers }}" aria-label="{{ t.reset_layers }}" type="button">↺</button>
-    <button class="btn btn-icon" id="shareBtn" title="{{ t.share_link }}" aria-label="{{ t.share_link }}" type="button">🔗</button>
+    <button class="btn btn-icon" id="resetLayersBtn" title="{{ t.reset_layers }}" aria-label="{{ t.reset_layers }}" type="button">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+    </button>
+    <button class="btn btn-icon" id="shareBtn" title="{{ t.share_link }}" aria-label="{{ t.share_link }}" type="button">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+    </button>
   </div>
   <div class="pill-dock" role="group" aria-label="Supply Chain Stage">
     <button class="dock-seg" data-stage="reserves" type="button">{{ t.reserves }}</button>
@@ -48,8 +82,12 @@
   <div class="sidebar-head">
     <span class="label-mono">{{ t.layers }}</span>
     <div style="display:flex; gap:6px;">
-      <button class="btn btn-icon" id="exportMapXlsxBtn" title="{{ t.download_xlsx }}" aria-label="{{ t.download_xlsx }}" type="button">⬇</button>
-      <button class="btn btn-icon" id="collapseSidebarBtn" title="Collapse" aria-label="Collapse layers panel" type="button">✕</button>
+      <button class="btn btn-icon" id="exportMapXlsxBtn" title="{{ t.download_xlsx }}" aria-label="{{ t.download_xlsx }}" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </button>
+      <button class="btn btn-icon" id="collapseSidebarBtn" title="Collapse" aria-label="Collapse layers panel" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
     </div>
   </div>
   <div class="sidebar-body" data-lenis-prevent>
@@ -176,7 +214,7 @@
 </div><!-- /.map-shell -->
 
 <!-- Scroll-down Full Sections (Minerals -> Countries -> Compare -> About) -->
-<section id="sec-minerals" class="page-container" style="margin-top:40px;">
+<section id="sec-minerals" class="page-container reveal-section" style="margin-top:48px;">
   <div class="card" style="padding:28px;">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
       <div>
@@ -201,7 +239,7 @@
   </div>
 </section>
 
-<section id="sec-countries" class="page-container">
+<section id="sec-countries" class="page-container reveal-section">
   <div class="card" style="padding:28px;">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
       <div>
@@ -228,7 +266,7 @@
   </div>
 </section>
 
-<section id="sec-compare" class="page-container">
+<section id="sec-compare" class="page-container reveal-section">
   <div class="card" style="padding:28px;">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
       <div>
@@ -241,7 +279,7 @@
   </div>
 </section>
 
-<section id="homeAnalytics" class="page-container">
+<section id="homeAnalytics" class="page-container reveal-section">
   <div class="card" style="padding:28px;">
     <div class="label-mono" style="color:var(--accent)">04 · {{ t.about }}</div>
     <h2 style="margin:4px 0 8px; font-size:24px;">{{ t.supply_chain_4_stages }}</h2>
@@ -280,7 +318,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/map-dashboard.js?v=20261208"></script>
+<script src="/static/js/map-dashboard.js?v=20261209"></script>
 <script>
   const homeCmpRows = {{ home_compare.rows | tojson }};
   document.addEventListener("DOMContentLoaded", () => {

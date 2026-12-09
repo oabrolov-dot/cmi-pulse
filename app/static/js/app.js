@@ -143,6 +143,18 @@
     }
   });
 
+  // Dual Mode Theme Switcher (Dark / Light)
+  const themeBtn = document.getElementById("themeToggleBtn");
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme") || "dark";
+      const next = current === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      localStorage.setItem("cmi_theme", next);
+      window.dispatchEvent(new CustomEvent("cmi:themechange", { detail: { theme: next } }));
+    });
+  }
+
   // Lenis Smooth Scroll + GSAP ScrollTrigger Integration (per lenis & gsap skills)
   document.addEventListener("DOMContentLoaded", () => {
     let lenis = null;
@@ -165,8 +177,8 @@
 
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
-        // Animate top dock/panels gently on initial load
-        gsap.from(".dock-wrap, .mineral-panel, .legend-box", {
+        // Animate editorial hero + top dock/panels gently on initial load
+        gsap.from(".editorial-hero-copy, .hero-stats-grid, .dock-wrap, .mineral-panel, .legend-box", {
           y: 12,
           opacity: 0,
           duration: 0.45,

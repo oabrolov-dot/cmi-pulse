@@ -1,33 +1,46 @@
-/* Apache ECharts helpers with KVM Pulse tokens */
+/* Apache ECharts helpers with Dual-Mode CMI tokens */
+window.getChartTheme = function () {
+  const s = getComputedStyle(document.documentElement);
+  return {
+    bgElevated: s.getPropertyValue("--bg-elevated").trim() || "#202227",
+    borderStrong: s.getPropertyValue("--border-strong").trim() || "rgba(237,237,237,0.16)",
+    borderSubtle: s.getPropertyValue("--border-subtle").trim() || "rgba(237,237,237,0.08)",
+    textPrimary: s.getPropertyValue("--text-primary").trim() || "#EDEDED",
+    textSecondary: s.getPropertyValue("--text-secondary").trim() || "#A1A1A6",
+    accent: s.getPropertyValue("--accent").trim() || "#2DD4BF",
+  };
+};
+
 window.renderBarChart = function (domId, items, unit, colorHex) {
   const el = document.getElementById(domId);
   if (!el || !window.echarts) return;
+  const th = window.getChartTheme();
   const chart = echarts.init(el);
   const top = items.filter((i) => i.status !== "withheld" && i.status !== "na").slice(0, 10).reverse();
   chart.setOption({
     backgroundColor: "transparent",
     tooltip: {
       trigger: "axis",
-      backgroundColor: "#1A2332",
-      borderColor: "#34465E",
-      textStyle: { color: "#E6EDF5", fontFamily: "JetBrains Mono", fontSize: 12 },
+      backgroundColor: th.bgElevated,
+      borderColor: th.borderStrong,
+      textStyle: { color: th.textPrimary, fontFamily: "JetBrains Mono", fontSize: 12 },
     },
     grid: { left: 100, right: 24, top: 12, bottom: 28 },
     xAxis: {
       type: "value",
-      axisLabel: { color: "#8B9BB0", fontSize: 11, formatter: "{value}%" },
-      splitLine: { lineStyle: { color: "#243042" } },
+      axisLabel: { color: th.textSecondary, fontSize: 11, formatter: "{value}%" },
+      splitLine: { lineStyle: { color: th.borderSubtle } },
     },
     yAxis: {
       type: "category",
       data: top.map((i) => i.country_name || i.country_iso3),
-      axisLabel: { color: "#E6EDF5", fontSize: 12 },
-      axisLine: { lineStyle: { color: "#243042" } },
+      axisLabel: { color: th.textPrimary, fontSize: 12 },
+      axisLine: { lineStyle: { color: th.borderSubtle } },
     },
     series: [{
       type: "bar",
       data: top.map((i) => i.share_pct || 0),
-      itemStyle: { color: colorHex || "#2DD4BF", borderRadius: [0, 4, 4, 0] },
+      itemStyle: { color: colorHex || th.accent, borderRadius: [0, 4, 4, 0] },
       barWidth: 16,
     }],
   });
