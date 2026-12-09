@@ -10,6 +10,7 @@
       </h1>
       {% if dir_kind == 'countries' %}
       <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <label for="countrySearchInput" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0);">{{ t.search_placeholder }}</label>
         <input id="countrySearchInput" type="text" placeholder="{{ t.search_placeholder }}"
                style="height:32px; width:220px; background:var(--bg-base); border:1px solid var(--border-strong); border-radius:6px; color:var(--text-primary); padding:0 10px; font-size:13px;">
         <div class="list-chips" id="regionFilterChips">
@@ -19,6 +20,10 @@
           <button class="chip" data-reg="North America" type="button">{{ t.reg_na }}</button>
           <button class="chip" data-reg="South America" type="button">{{ t.reg_sa }}</button>
           <button class="chip" data-reg="Asia" type="button">{{ t.reg_asia }}</button>
+          <button class="chip" data-reg="Europe,Eurasia" type="button">{{ reg_labels.get('Europe', 'Europe') }}</button>
+          <button class="chip" data-reg="Africa,Sub-Saharan Africa,North Africa" type="button">{{ reg_labels.get('Africa', 'Africa') }}</button>
+          <button class="chip" data-reg="Middle East" type="button">{{ reg_labels.get('Middle East', 'Middle East') }}</button>
+          <button class="chip" data-reg="Oceania" type="button">{{ reg_labels.get('Oceania', 'Oceania') }}</button>
         </div>
         <a class="chip" style="border-color:var(--accent); color:var(--accent);" href="{{ prefix }}/region/CA">{{ t.reg_ca }} (5) →</a>
         <a class="chip" style="border-color:var(--accent); color:var(--accent);" href="{{ prefix }}/region/EU">{{ t.reg_eu }} (27) →</a>
@@ -45,8 +50,8 @@
               <span class="notranslate" translate="no">{{ c.iso3 }}</span> · {{ c.region_label }}
             </div>
             <div style="font-weight:600; font-size:16px; margin-top:6px;">{{ c.name }}</div>
-            <div style="font-size:12px; color:var(--text-secondary); margin-top:6px; display:flex; justify-content:space-between;">
-              <span>{{ t.minerals_dir }}: <strong class="mono">{{ c.mineral_count }}</strong></span>
+            <div style="font-size:12px; color:var(--text-secondary); margin-top:6px; display:flex; justify-content:space-between; align-items:center;">
+              <span>{{ t.data_label or 'Данные' }}: <strong class="mono">{{ c.mineral_count }}</strong> · Top-5: <strong class="mono">{{ c.top5_count }}</strong></span>
               {% if c.top_symbol %}<span class="chip notranslate" translate="no">{{ c.top_symbol }}</span>{% else %}<span style="color:var(--text-muted)">{{ t.na }}</span>{% endif %}
             </div>
           </a>
@@ -60,6 +65,21 @@
         {% endfor %}
       {% endif %}
     </div>
+    {% if dir_kind == 'countries' and other_items %}
+    <details style="margin-top:20px; border-top:1px solid var(--border-subtle); padding-top:14px;">
+      <summary class="label-mono" style="cursor:pointer; color:var(--text-muted);">
+        {{ t.na }} / {% if lang == 'ru' %}Без данных и прочие территории{% elif lang == 'uz' %}Maʼlumot yöq / Boşqa hududlar{% elif lang == 'uz-cyrl' %}Маълумот йўқ / Бошқа ҳудудлар{% else %}No data / Other territories{% endif %} ({{ other_items | length }})
+      </summary>
+      <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:10px; margin-top:12px;">
+        {% for c in other_items %}
+        <a class="kpi-card country-card" data-region="{{ c.region }}" data-name="{{ c.name | lower }} {{ c.iso3 | lower }}" href="{{ prefix }}/country/{{ c.iso3 }}" style="color:var(--text-secondary); padding:12px;">
+          <div class="label-mono"><span class="notranslate" translate="no">{{ c.iso3 }}</span> · {{ c.region_label }}</div>
+          <div style="font-weight:500; font-size:14px; margin-top:4px;">{{ c.name }}</div>
+        </a>
+        {% endfor %}
+      </div>
+    </details>
+    {% endif %}
   </div>
 </main>
 {% endblock %}
@@ -69,8 +89,9 @@
   let activeReg = "all";
   function filterCountries() {
     const q = (document.getElementById("countrySearchInput")?.value || "").trim().toLowerCase();
+    const allowedRegs = activeReg === "all" ? null : activeReg.split(",");
     document.querySelectorAll(".country-card").forEach((card) => {
-      const regOk = (activeReg === "all" || card.dataset.region === activeReg);
+      const regOk = (!allowedRegs || allowedRegs.includes(card.dataset.region));
       const qOk = (!q || (card.dataset.name || "").includes(q));
       card.style.display = (regOk && qOk) ? "" : "none";
     });

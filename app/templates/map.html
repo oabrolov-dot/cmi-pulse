@@ -7,16 +7,16 @@
       <p class="hero-sub">{{ t.about_intro }}</p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="#mapWorkspace">{{ t.explore }}</a>
-        <a class="btn" href="#sec-minerals">{{ t.minerals_dir }} (55)</a>
+        <a class="btn" href="#sec-minerals">{{ t.minerals_dir }} ({{ total_minerals_count or 66 }})</a>
       </div>
     </div>
     <div class="hero-stats-grid" aria-label="Platform coverage">
       <div class="hero-stat">
-        <div class="hero-stat-num mono">55</div>
+        <div class="hero-stat-num mono">{{ total_minerals_count or 66 }}</div>
         <div class="hero-stat-label">{{ t.minerals_dir }}</div>
       </div>
       <div class="hero-stat">
-        <div class="hero-stat-num mono">176</div>
+        <div class="hero-stat-num mono">{{ total_countries_count or 176 }}</div>
         <div class="hero-stat-label">{{ t.countries_dir }}</div>
       </div>
       <div class="hero-stat">
@@ -85,7 +85,7 @@
       <button class="btn btn-icon" id="exportMapXlsxBtn" title="{{ t.download_xlsx }}" aria-label="{{ t.download_xlsx }}" type="button">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
       </button>
-      <button class="btn btn-icon" id="collapseSidebarBtn" title="Collapse" aria-label="Collapse layers panel" type="button">
+      <button class="btn btn-icon" id="collapseSidebarBtn" title="{{ t.layers }}" aria-label="{{ t.layers }}" type="button">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
@@ -164,24 +164,24 @@
   <div class="tour-head" id="tourHead">
     <div>
       <div class="label-mono" style="color:var(--text-secondary)">{{ t.tour_guide_title }}</div>
-      <div class="label-mono" id="tourStep" style="color:var(--accent)">STOP 1 OF 3</div>
-      <div id="tourTitle" style="font-weight:600; font-size:14px;">Tour</div>
+      <div class="label-mono" id="tourStep" style="color:var(--accent)">1 / 3</div>
+      <div id="tourTitle" style="font-weight:600; font-size:14px;">{{ t.tours }}</div>
     </div>
-    <button class="btn btn-icon" id="tourCloseBtn" aria-label="Close" type="button">✕</button>
+    <button class="btn btn-icon" id="tourCloseBtn" aria-label="Esc" type="button">✕</button>
   </div>
   <div style="padding:10px 14px 14px;">
     <div id="tourSelectorChips" class="list-chips" style="margin-bottom:10px;"></div>
     <p id="tourText" style="margin:0 0 14px; font-size:13px; color:var(--text-primary);"></p>
     <div style="display:flex; justify-content:space-between; gap:8px;">
-      <button class="btn" id="tourPrevBtn" type="button" style="flex:1; justify-content:center;">◀ PREV</button>
-      <button class="btn btn-primary" id="tourNextBtn" type="button" style="flex:1; justify-content:center;">NEXT ▶</button>
+      <button class="btn" id="tourPrevBtn" type="button" style="flex:1; justify-content:center;">◀ {{ t.prev_btn }}</button>
+      <button class="btn btn-primary" id="tourNextBtn" type="button" style="flex:1; justify-content:center;">{{ t.next_btn }} ▶</button>
     </div>
   </div>
 </section>
 
 <!-- Legend (240px) -->
 <div class="legend-box">
-  <div class="label-mono" id="legendMeta" style="color:var(--text-secondary);">MINING · LI · 2025 · % · USGS</div>
+  <div class="label-mono" id="legendMeta" style="color:var(--text-secondary);">{{ t.mining }} · Li · 2025 · % · USGS</div>
   <div class="legend-scale">
     <span style="background:var(--choro-1)"></span>
     <span style="background:var(--choro-2)"></span>
@@ -194,7 +194,7 @@
     <span>&lt;1%</span><span>15%</span><span>50%+</span>
   </div>
   <div style="display:flex; gap:8px; margin-top:6px; align-items:center;">
-    <span class="status-withheld">Withheld</span>
+    <span class="status-withheld">{{ t.withheld_label }}</span>
     <span class="status-na">{{ t.na }}</span>
   </div>
 </div>
@@ -221,7 +221,7 @@
         <div class="label-mono" style="color:var(--accent)">01 · {{ t.minerals_dir }}</div>
         <h2 style="margin:4px 0 0; font-size:24px;">{{ t.group_popular }}</h2>
       </div>
-      <a class="btn btn-primary" href="{{ prefix }}/minerals">{{ t.minerals_dir }} (55) →</a>
+      <a class="btn btn-primary" href="{{ prefix }}/minerals">{{ t.minerals_dir }} ({{ total_minerals_count or 66 }}) →</a>
     </div>
     <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:12px;">
       {% for m in home_minerals %}
@@ -249,7 +249,7 @@
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <a class="btn" href="{{ prefix }}/region/CA">{{ t.reg_ca }} (5) →</a>
         <a class="btn" href="{{ prefix }}/region/EU">{{ t.reg_eu }} (27) →</a>
-        <a class="btn btn-primary" href="{{ prefix }}/countries">{{ t.countries_dir }} (176) →</a>
+        <a class="btn btn-primary" href="{{ prefix }}/countries">{{ t.countries_dir }} ({{ total_countries_count or 176 }}) →</a>
       </div>
     </div>
     <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:12px;">
@@ -259,7 +259,7 @@
           <span class="notranslate" translate="no">{{ c.iso3 }}</span> · {{ c.region }}
         </div>
         <div style="font-weight:600; font-size:15px; margin-top:6px;">{{ c.name }}</div>
-        <div style="font-size:12px; color:var(--text-secondary); margin-top:4px;">{{ t.minerals_dir }}: <strong class="mono">{{ c.mineral_count }}</strong></div>
+        <div style="font-size:12px; color:var(--text-secondary); margin-top:4px;">{{ t.data_label or 'Данные' }}: <strong class="mono">{{ c.mineral_count }}</strong> · Top-5: <strong class="mono">{{ c.top5_count }}</strong></div>
       </a>
       {% endfor %}
     </div>
@@ -318,7 +318,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/map-dashboard.js?v=20261209"></script>
+<script src="/static/js/map-dashboard.js?v=20261209_2"></script>
 <script>
   const homeCmpRows = {{ home_compare.rows | tojson }};
   document.addEventListener("DOMContentLoaded", () => {

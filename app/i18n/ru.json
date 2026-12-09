@@ -142,5 +142,11 @@
   "no_trade_form": "Нет записей для выбранной товарной формы",
   "processing_na": "Переработка: нет данных",
   "regional_bloc": "Региональный блок",
-  "capacity_undisclosed": "мощность не раскрыта"
+  "capacity_undisclosed": "мощность не раскрыта",
+  "data_label": "Данные",
+  "status_production": "добыча",
+  "status_development": "разработка",
+  "status_exploration": "разведка",
+  "theme_toggle": "Переключить тему",
+  "language_label": "Язык"
 }

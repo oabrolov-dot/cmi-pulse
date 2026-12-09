@@ -11,7 +11,7 @@
       {% if profile.available_years %}
       <form method="get" action="{{ prefix }}/country/{{ c.iso3 }}" style="display:flex; align-items:center; gap:6px;">
         <select name="year" onchange="this.form.submit()" aria-label="{{ t.year_col }}" style="height:36px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--border-strong); border-radius:8px; padding:0 10px; font-family:var(--font-mono);">
-          <option value="0">{{ t.year_col }}: Latest</option>
+          <option value="0">{{ t.year_col }}: {{ t.latest }}</option>
           {% for yr in profile.available_years %}
             <option value="{{ yr }}" {{ 'selected' if profile.selected_year == yr else '' }}>{{ yr }}</option>
           {% endfor %}
@@ -19,7 +19,7 @@
       </form>
       {% endif %}
       <a class="btn" href="{{ prefix }}/compare?a={{ c.iso3 }}&b={{ 'COD' if c.iso3 == 'CHN' else 'CHN' }}">{{ t.compare }}</a>
-      <a class="btn btn-primary" href="/api/export.xlsx?page=country&lang={{ lang }}&country={{ c.iso3 }}">⬇ {{ t.download_xlsx }}</a>
+      <a class="btn btn-primary" href="/api/export.xlsx?page=country&lang={{ lang }}&country={{ c.iso3 }}{% if profile.selected_year %}&year={{ profile.selected_year }}{% endif %}">⬇ {{ t.download_xlsx }}</a>
     </div>
   </div>
 
@@ -34,9 +34,9 @@
       </div>
     </div>
 
-    <div id="countryTreemap" style="height:300px;"></div>
+    <div id="countryTreemap" role="img" aria-label="{{ c.name }} — {{ t.country_treemap_title }}" style="height:300px;"></div>
 
-    <div id="countryTableWrap" style="display:none; overflow-x:auto;">
+    <div id="countryTableWrap" class="table-scroll" style="display:none;">
       <table class="data-table">
         <thead>
           <tr>
@@ -47,7 +47,7 @@
           {% for s in profile.stats %}
           <tr>
             <td><a href="{{ prefix }}/mineral/{{ s.slug }}">{{ s.mineral_name }} (<span class="notranslate" translate="no">{{ s.symbol }}</span>)</a></td>
-            <td class="label-mono">{{ s.stage }}</td>
+            <td class="label-mono">{{ t[s.stage] or s.stage }}</td>
             <td class="mono">{{ s.year }}</td>
             <td class="mono" title="Original: {{ s.original_value }} {{ s.original_unit }}">
               {% if s.status == 'withheld' %}
@@ -71,7 +71,7 @@
     </div>
 
     <div id="countryCiteWrap" style="display:none; padding:12px; background:var(--bg-base); border:1px solid var(--border-subtle); border-radius:8px;">
-      <div class="label-mono" style="color:var(--accent); margin-bottom:6px;">APA / Citation</div>
+      <div class="label-mono" style="color:var(--accent); margin-bottom:6px;">{{ t.citation }} (APA)</div>
       <code id="countryCiteText" style="font-size:12px; color:var(--text-primary); display:block; margin-bottom:10px;">
         CMI (Critical Minerals Intelligence). (2026). {{ c.name }} ({{ c.iso3 }}) Critical Minerals Supply Chain Profile. Data sources: USGS MCS, IEA, UN Comtrade. Retrieved from {{ request.url }}
       </code>
@@ -105,13 +105,39 @@
   </div>
   {% endif %}
 
+  {% if profile.trade %}
+  <div class="card">
+    <h3 style="margin-top:0;">{{ t.trade }} (UN Comtrade)</h3>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr><th>{{ t.mineral_col }}</th><th>{{ t.exporter }}</th><th>{{ t.importer }}</th><th>{{ t.year_col }}</th><th>{{ t.hs_code }}</th><th>{{ t.value_usd }}</th></tr>
+        </thead>
+        <tbody>
+          {% for f in profile.trade[:15] %}
+          <tr>
+            <td>{{ f.mineral_name }} (<span class="notranslate" translate="no">{{ f.symbol }}</span>)</td>
+            <td><a href="{{ prefix }}/country/{{ f.reporter_iso3 }}">{{ f.reporter_name }}</a></td>
+            <td><a href="{{ prefix }}/country/{{ f.partner_iso3 }}">{{ f.partner_name }}</a></td>
+            <td class="mono">{{ f.year }}</td>
+            <td class="mono">{{ f.hs_code }}</td>
+            <td class="mono">{{ "{:,.0f}".format(f.value_usd or 0) }} USD</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
   <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:20px;">
     <div class="card">
       <h3 style="margin-top:0;">{{ t.deposits_mines }} ({{ profile.deposits | length }})</h3>
+      {% set st_tr = {'production': t.status_production, 'development': t.status_development, 'exploration': t.status_exploration} %}
       {% for d in profile.deposits %}
         <div style="padding:8px 0; border-bottom:1px solid var(--border-subtle);">
           <div style="font-weight:600;">{{ d.name }}</div>
-          <div style="font-size:12px; color:var(--text-secondary);">{{ d.status }} · {{ d.operator }} · {% if d.capacity %}{{ "{:,.0f}".format(d.capacity) }} {{ d.unit }}{% else %}{{ t.capacity_undisclosed }}{% endif %}</div>
+          <div style="font-size:12px; color:var(--text-secondary);">{{ st_tr.get(d.status, d.status) }} · {{ d.operator }} · {% if d.capacity %}{{ "{:,.0f}".format(d.capacity) }} {{ d.unit }}{% else %}{{ t.capacity_undisclosed }}{% endif %}</div>
         </div>
       {% else %}
         <div style="color:var(--text-muted);">{{ t.na }}</div>
@@ -128,9 +154,12 @@
       {% for r in profile.restrictions %}
         <div style="padding:8px 0; border-bottom:1px solid var(--border-subtle); color:var(--warning);">
           <div class="label-mono">{{ r.type }} · {{ r.start_date }}</div>
-          <div style="font-size:12px;">{{ r.description_en }}</div>
+          <div style="font-size:12px;">{{ r['description_' ~ ('uz' if lang == 'uz-cyrl' else lang)] or r.description_en }}</div>
         </div>
       {% endfor %}
+      {% if not profile.facilities and not profile.restrictions %}
+        <div style="color:var(--text-muted);">{{ t.na }}</div>
+      {% endif %}
     </div>
   </div>
 </main>

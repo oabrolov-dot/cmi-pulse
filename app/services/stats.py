@@ -4,8 +4,10 @@
 import json
 from typing import Any, Dict, List, Optional
 from app.db import db_session
+from app.i18n import db_lang, tr_text
 
 STAGES = ("reserves", "resources", "mining", "processing")
+NON_ISO_TERRITORIES = {"ATA", "ATF", "CYN", "KOS", "ESH", "SOL"}
 
 
 def get_allowed_mineral_ids(conn, lists: str = "", mode: str = "any") -> Optional[set]:
@@ -67,7 +69,8 @@ def get_mineral_badges(conn, mineral_id: str) -> List[Dict[str, Any]]:
 
 
 def list_minerals(lang: str = "ru", lists: str = "", mode: str = "any", stage: str = "mining") -> List[Dict[str, Any]]:
-    name_col = f"name_{lang}" if lang in ("en", "ru", "uz") else "name_ru"
+    dl = db_lang(lang)
+    name_col = f"name_{dl}"
     with db_session() as conn:
         allowed = get_allowed_mineral_ids(conn, lists, mode)
         rows = conn.execute("SELECT * FROM minerals ORDER BY id").fetchall()
@@ -129,7 +132,7 @@ def list_minerals(lang: str = "ru", lists: str = "", mode: str = "any", stage: s
                 "id": r["id"],
                 "slug": r["slug"],
                 "symbol": r["symbol"],
-                "name": r[name_col],
+                "name": tr_text(r[name_col], lang),
                 "name_en": r["name_en"],
                 "category": r["category"],
                 "base_unit": r["base_unit"],
@@ -138,7 +141,7 @@ def list_minerals(lang: str = "ru", lists: str = "", mode: str = "any", stage: s
                 "badges": get_mineral_badges(conn, r["id"]),
                 "top_country": {
                     "iso3": top["country_iso3"],
-                    "name": top[name_col],
+                    "name": tr_text(top[name_col], lang),
                     "share_pct": top["share_pct"],
                     "stage": top["stage"],
                 } if top else None,
@@ -156,7 +159,8 @@ def _sort_withheld_bottom(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 def get_choropleth_stats(mineral_id: str, stage: str = "mining", year: Optional[int] = None, lang: str = "ru") -> Dict[str, Any]:
-    name_col = f"name_{lang}" if lang in ("en", "ru", "uz") else "name_ru"
+    dl = db_lang(lang)
+    name_col = f"name_{dl}"
     with db_session() as conn:
         if stage == "trade":
             yr = year or 2024
@@ -178,7 +182,7 @@ def get_choropleth_stats(mineral_id: str, stage: str = "mining", year: Optional[
             for r in rows:
                 items.append({
                     "country_iso3": r["country_iso3"],
-                    "country_name": r[name_col],
+                    "country_name": tr_text(r[name_col], lang),
                     "value": round(r["value_usd"], 2),
                     "weight_t": round(r["weight_t"], 2),
                     "unit": "USD",
@@ -223,7 +227,7 @@ def get_choropleth_stats(mineral_id: str, stage: str = "mining", year: Optional[
                 has_withheld = True
             items.append({
                 "country_iso3": r["country_iso3"],
-                "country_name": r[name_col],
+                "country_name": tr_text(r[name_col], lang),
                 "value": r["value"],
                 "unit": r["unit"],
                 "share_pct": r["share_pct"],
@@ -258,7 +262,8 @@ def get_choropleth_stats(mineral_id: str, stage: str = "mining", year: Optional[
 
 
 def get_mineral_profile(slug: str, lang: str = "ru", year: Optional[int] = None) -> Optional[Dict[str, Any]]:
-    name_col = f"name_{lang}" if lang in ("en", "ru", "uz") else "name_ru"
+    dl = db_lang(lang)
+    name_col = f"name_{dl}"
     with db_session() as conn:
         m = conn.execute("SELECT * FROM minerals WHERE slug = ? OR id = ?", (slug, slug)).fetchone()
         if not m:
@@ -337,9 +342,9 @@ def get_mineral_profile(slug: str, lang: str = "ru", year: Optional[int] = None)
             if pkey not in pair_totals:
                 pair_totals[pkey] = {
                     "exporter_iso3": r["reporter_iso3"],
-                    "exporter_name": r[f"rep_{lang}"],
+                    "exporter_name": tr_text(r[f"rep_{dl}"], lang),
                     "importer_iso3": r["partner_iso3"],
-                    "importer_name": r[f"par_{lang}"],
+                    "importer_name": tr_text(r[f"par_{dl}"], lang),
                     "value_usd": 0.0,
                     "hs_codes": set(),
                 }
@@ -364,10 +369,10 @@ def get_mineral_profile(slug: str, lang: str = "ru", year: Optional[int] = None)
                 })
         buyer_dependencies.sort(key=lambda x: x["dependency_pct"], reverse=True)
 
-        # Историческая динамика по годам (2015-2025)
+        # Историческая динамика по годам (2015-2025): доля % и объём
         hist_rows = conn.execute(
             """
-            SELECT s.year, s.country_iso3, s.share_pct, c.name_en, c.name_ru, c.name_uz
+            SELECT s.year, s.country_iso3, s.share_pct, s.value, c.name_en, c.name_ru, c.name_uz
             FROM stage_stats s
             JOIN countries c ON c.iso3 = s.country_iso3
             WHERE s.mineral_id = ? AND s.stage = 'mining' AND s.share_pct IS NOT NULL
@@ -376,28 +381,51 @@ def get_mineral_profile(slug: str, lang: str = "ru", year: Optional[int] = None)
             (mid,),
         ).fetchall()
         history = [
-            {"year": r["year"], "iso3": r["country_iso3"], "country_name": r[name_col], "share_pct": r["share_pct"]}
+            {
+                "year": r["year"],
+                "iso3": r["country_iso3"],
+                "country_name": tr_text(r[name_col], lang),
+                "share_pct": r["share_pct"],
+                "value": r["value"],
+            }
             for r in hist_rows
         ]
+
+        # FEAT-08: Composite Supply Risk Index (0-100)
+        hhi_m = hhi_mining["score"] if hhi_mining else 0.0
+        hhi_p = hhi_processing["score"] if hhi_processing else hhi_m
+        restr_bonus = min(15.0, len(restrictions) * 5.0)
+        sub_bonus = {"ree": 15.0, "pgm": 12.0, "tech": 10.0, "battery": 8.0, "base": 4.0, "alloy": 3.0}.get(m["category"], 5.0)
+        comp_score = round(min(100.0, (0.40 * hhi_m) + (0.45 * hhi_p) + restr_bonus + sub_bonus), 1)
+        comp_level = "critical" if comp_score >= 60 else ("high" if comp_score >= 35 else ("moderate" if comp_score >= 18 else "low"))
+        composite_risk = {
+            "score": comp_score,
+            "level": comp_level,
+            "restrictions_count": len(restrictions),
+            "hhi_mining": hhi_m,
+            "hhi_processing": hhi_p,
+        }
 
         return {
             "mineral": {
                 "id": mid,
                 "slug": m["slug"],
                 "symbol": m["symbol"],
-                "name": m[name_col],
+                "name": tr_text(m[name_col], lang),
                 "category": m["category"],
                 "base_unit": m["base_unit"],
                 "alt_unit": m["alt_unit"],
-                "uses": m[f"uses_{lang}"],
-                "description": m[f"description_{lang}"],
-                "risk_note": m[f"risk_note_{lang}"],
+                "uses": tr_text(m[f"uses_{dl}"], lang),
+                "description": tr_text(m[f"description_{dl}"], lang),
+                "risk_note": tr_text(m[f"risk_note_{dl}"], lang),
                 "badges": get_mineral_badges(conn, mid),
                 "hhi_mining": hhi_mining,
                 "hhi_processing": hhi_processing,
+                "composite_risk": composite_risk,
             },
             "stages": stages,
             "available_years": avail_years,
+            "all_years": list(range(2025, 2014, -1)),
             "selected_year": year,
             "history": history,
             "buyer_dependencies": buyer_dependencies,
@@ -405,8 +433,8 @@ def get_mineral_profile(slug: str, lang: str = "ru", year: Optional[int] = None)
                 "flows": [
                     {
                         **dict(r),
-                        "reporter_name": r[f"rep_{lang}"],
-                        "partner_name": r[f"par_{lang}"],
+                        "reporter_name": tr_text(r[f"rep_{dl}"], lang),
+                        "partner_name": tr_text(r[f"par_{dl}"], lang),
                     }
                     for r in trade_rows
                 ],
@@ -422,7 +450,8 @@ def get_mineral_profile(slug: str, lang: str = "ru", year: Optional[int] = None)
 
 
 def get_country_profile(iso3: str, lang: str = "ru", lists: str = "", mode: str = "any", year: Optional[int] = None) -> Optional[Dict[str, Any]]:
-    name_col = f"name_{lang}" if lang in ("en", "ru", "uz") else "name_ru"
+    dl = db_lang(lang)
+    name_col = f"name_{dl}"
     with db_session() as conn:
         c = conn.execute("SELECT * FROM countries WHERE iso3 = ?", (iso3.upper(),)).fetchone()
         if not c:
@@ -456,15 +485,17 @@ def get_country_profile(iso3: str, lang: str = "ru", lists: str = "", mode: str 
             if key not in latest:
                 latest[key] = {
                     **dict(r),
-                    "mineral_name": r[name_col],
+                    "mineral_name": tr_text(r[name_col], lang),
                 }
 
         trade_rows = conn.execute(
             """
             SELECT t.*, m.symbol, m.name_en, m.name_ru, m.name_uz,
+                   c1.name_en AS rep_en, c1.name_ru AS rep_ru, c1.name_uz AS rep_uz,
                    c2.name_en AS par_en, c2.name_ru AS par_ru, c2.name_uz AS par_uz
             FROM trade_flows t
             JOIN minerals m ON m.id = t.mineral_id
+            JOIN countries c1 ON c1.iso3 = t.reporter_iso3
             JOIN countries c2 ON c2.iso3 = t.partner_iso3
             WHERE t.reporter_iso3 = ? OR t.partner_iso3 = ?
             ORDER BY t.value_usd DESC
@@ -504,7 +535,7 @@ def get_country_profile(iso3: str, lang: str = "ru", lists: str = "", mode: str 
             "country": {
                 "iso3": c["iso3"],
                 "iso2": c["iso2"],
-                "name": c[name_col],
+                "name": tr_text(c[name_col], lang),
                 "region": c["region"],
                 "is_ca": bool(c["is_ca"]),
                 "lat": c["lat"],
@@ -517,8 +548,9 @@ def get_country_profile(iso3: str, lang: str = "ru", lists: str = "", mode: str 
             "trade": [
                 {
                     **dict(r),
-                    "mineral_name": r[name_col],
-                    "partner_name": r[f"par_{lang}"],
+                    "mineral_name": tr_text(r[name_col], lang),
+                    "reporter_name": tr_text(r[f"rep_{dl}"], lang),
+                    "partner_name": tr_text(r[f"par_{dl}"], lang),
                 }
                 for r in trade_rows
             ],
@@ -538,7 +570,8 @@ def compare_countries(
     lang: str = "ru",
 ) -> Dict[str, Any]:
     """Раздел 8 ТЗ: Сравнение двух стран бок о бок по 4 этапам + торговля между A и B."""
-    name_col = f"name_{lang}" if lang in ("en", "ru", "uz") else "name_ru"
+    dl = db_lang(lang)
+    name_col = f"name_{dl}"
     with db_session() as conn:
         ca = conn.execute("SELECT * FROM countries WHERE iso3 = ?", (iso_a.upper(),)).fetchone()
         cb = conn.execute("SELECT * FROM countries WHERE iso3 = ?", (iso_b.upper(),)).fetchone()
@@ -593,7 +626,7 @@ def compare_countries(
                 stage_rows.append({
                     "mineral_id": mid,
                     "mineral_symbol": m["symbol"],
-                    "mineral_name": m[name_col],
+                    "mineral_name": tr_text(m[name_col], lang),
                     "stage": st,
                     "a": a_d,
                     "b": b_d,
@@ -621,19 +654,75 @@ def compare_countries(
         bilateral = conn.execute(b_sql, b_params).fetchall()
 
         return {
-            "country_a": {"iso3": ca["iso3"], "name": ca[name_col], "lat": ca["lat"], "lon": ca["lon"]},
-            "country_b": {"iso3": cb["iso3"], "name": cb[name_col], "lat": cb["lat"], "lon": cb["lon"]},
+            "country_a": {"iso3": ca["iso3"], "name": tr_text(ca[name_col], lang), "lat": ca["lat"], "lon": ca["lon"]},
+            "country_b": {"iso3": cb["iso3"], "name": tr_text(cb[name_col], lang), "lat": cb["lat"], "lon": cb["lon"]},
             "rows": stage_rows,
             "bilateral_trade": [
                 {
                     **dict(r),
-                    "mineral_name": r[name_col],
-                    "reporter_name": r[f"rep_{lang}"],
-                    "partner_name": r[f"par_{lang}"],
+                    "mineral_name": tr_text(r[name_col], lang),
+                    "reporter_name": tr_text(r[f"rep_{dl}"], lang),
+                    "partner_name": tr_text(r[f"par_{dl}"], lang),
                 }
                 for r in bilateral
             ],
         }
+
+
+def list_country_cards(lang: str = "ru", limit: Optional[int] = None) -> List[Dict[str, Any]]:
+    """BUG-04 & DATA-09: Returns countries with non-zero mineral_count, top5_count, and ISO status."""
+    dl = db_lang(lang)
+    col = f"name_{dl}"
+    with db_session() as conn:
+        # Compute top-5 mining mineral counts per country (latest year per mineral)
+        top5_rows = conn.execute(
+            """
+            SELECT s.mineral_id, s.country_iso3, s.share_pct
+            FROM stage_stats s
+            WHERE s.stage = 'mining' AND s.status IN ('ok', 'estimated', 'zero')
+              AND s.share_pct IS NOT NULL AND s.share_pct > 0
+              AND s.year = (SELECT MAX(s2.year) FROM stage_stats s2 WHERE s2.mineral_id=s.mineral_id AND s2.stage='mining')
+            ORDER BY s.mineral_id, s.share_pct DESC
+            """
+        ).fetchall()
+        top5_map: Dict[str, int] = {}
+        per_min_cnt: Dict[str, int] = {}
+        for r in top5_rows:
+            mid = r["mineral_id"]
+            c = per_min_cnt.get(mid, 0)
+            if c < 5:
+                per_min_cnt[mid] = c + 1
+                top5_map[r["country_iso3"]] = top5_map.get(r["country_iso3"], 0) + 1
+
+        rows = [
+            dict(r)
+            for r in conn.execute(
+                f"""
+                SELECT c.iso3, c.iso2, c.{col} as name, c.region, c.is_ca,
+                       COUNT(DISTINCT CASE WHEN s.status IN ('ok','estimated','zero')
+                             AND (COALESCE(s.value, 0) > 0 OR COALESCE(s.share_pct, 0) > 0) THEN s.mineral_id END) as mineral_count,
+                       (SELECT m.symbol FROM stage_stats s2 JOIN minerals m ON m.id=s2.mineral_id
+                        WHERE s2.country_iso3=c.iso3 AND s2.share_pct IS NOT NULL AND s2.share_pct > 0
+                        ORDER BY s2.share_pct DESC LIMIT 1) as top_symbol
+                FROM countries c
+                LEFT JOIN stage_stats s ON s.country_iso3 = c.iso3
+                WHERE c.iso3 != 'ATA'
+                GROUP BY c.iso3
+                ORDER BY c.is_ca DESC, mineral_count DESC, c.{col}
+                """
+            ).fetchall()
+        ]
+    out = []
+    for r in rows:
+        r["name"] = tr_text(r["name"], lang)
+        r["top5_count"] = top5_map.get(r["iso3"], 0)
+        r["is_official_iso"] = r["iso3"] not in NON_ISO_TERRITORIES
+        r["has_data"] = r["mineral_count"] > 0
+        out.append(r)
+    if limit:
+        active = [x for x in out if x["is_official_iso"] and x["has_data"]]
+        return active[:limit]
+    return out
 
 
 def get_region_profile(region_code: str, lang: str = "ru") -> Optional[Dict[str, Any]]:
@@ -653,13 +742,18 @@ def get_region_profile(region_code: str, lang: str = "ru") -> Optional[Dict[str,
     if code not in REGION_DEFS:
         return None
     region_filters, title_map = REGION_DEFS[code]
-    name_col = f"name_{lang}" if lang in ("en", "ru", "uz") else "name_ru"
+    dl = db_lang(lang)
+    name_col = f"name_{dl}"
+    t_lang = dl if dl in ("en", "ru", "uz") else "ru"
     with db_session() as conn:
         r_ph = ",".join("?" for _ in region_filters)
-        members = [dict(r) for r in conn.execute(
-            f"SELECT iso3, {name_col} as name FROM countries WHERE region IN ({r_ph}) AND iso3 != 'ATA' ORDER BY {name_col}",
-            region_filters,
-        ).fetchall()]
+        members = [
+            {"iso3": r["iso3"], "name": tr_text(r["name"], lang)}
+            for r in conn.execute(
+                f"SELECT iso3, {name_col} as name FROM countries WHERE region IN ({r_ph}) AND iso3 != 'ATA' ORDER BY {name_col}",
+                region_filters,
+            ).fetchall()
+        ]
         isos = [m["iso3"] for m in members]
         if not isos:
             return None
@@ -686,7 +780,7 @@ def get_region_profile(region_code: str, lang: str = "ru") -> Optional[Dict[str,
                 "mineral_id": r["mineral_id"],
                 "slug": r["slug"],
                 "symbol": r["symbol"],
-                "mineral_name": r[name_col],
+                "mineral_name": tr_text(r[name_col], lang),
                 "category": r["category"],
                 "stage": r["stage"],
                 "year": r["yr"],
@@ -707,7 +801,7 @@ def get_region_profile(region_code: str, lang: str = "ru") -> Optional[Dict[str,
 
         return {
             "code": code,
-            "title": title_map[lang if lang in ("en", "ru", "uz") else "ru"],
+            "title": tr_text(title_map[t_lang], lang),
             "members": members,
             "stats": agg_minerals,
             "deposits_count": deposits_cnt,

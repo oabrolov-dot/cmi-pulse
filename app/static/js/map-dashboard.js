@@ -57,8 +57,10 @@
 
   function syncURL() {
     const p = new URLSearchParams();
+    p.set("mode_ui", state.mode);
     p.set("mineral", state.mineral);
     p.set("stage", state.stage);
+    p.set("year", String(state.year));
     p.set("layers", Array.from(state.layers).join(","));
     if (state.lists.length) {
       p.set("lists", state.lists.join(","));
@@ -86,7 +88,6 @@
       ],
     };
 
-    const lat = parseFloat(params.get("lat")) || 24;
     const lat = parseFloat(params.get("lat")) || 18;
     const lon = parseFloat(params.get("lon")) || 15;
     const zoom = parseFloat(params.get("zoom")) || 1.35;
@@ -199,15 +200,16 @@
           if (!iso3 || iso3 === "-99") return;
           const st = (window._lastStatsMap || {})[iso3];
           const valText = st
-            ? (st.status === "withheld" ? `<span class="status-withheld">Withheld</span>` : (st.share_pct != null ? `${window.formatNum(st.share_pct, 1)}%` : `<span class="status-na">${i18n.na || "NA"}</span>`))
+            ? (st.status === "withheld" ? `<span class="status-withheld">${i18n.withheld_label || "Withheld"}</span>` : (st.share_pct != null ? `${window.formatNum(st.share_pct, 1)}%` : `<span class="status-na">${i18n.na || "NA"}</span>`))
             : `<span class="status-na">${i18n.na || "NA"}</span>`;
           const cName = props[labelProp] || props.NAME || props.ADMIN || iso3;
           const mLabel = (window._mineralNamesMap || {})[state.mineral] || state.mineral.toUpperCase();
-          const stYear = st ? st.year : "2025";
+          const stageLabel = i18n[state.stage] || state.stage;
+          const stYear = st ? st.year : state.year;
           new maplibregl.Popup()
             .setLngLat(e.lngLat)
             .setHTML(`
-              <div class="label-mono notranslate" translate="no" style="color:var(--text-secondary)">${iso3} · ${mLabel} · ${state.stage} ${stYear}</div>
+              <div class="label-mono" style="color:var(--text-secondary)"><span class="notranslate" translate="no">${iso3}</span> · ${mLabel} · ${stageLabel} ${stYear}</div>
               <div style="font-weight:600; font-size:15px; margin:4px 0;">${cName}</div>
               <div class="mono" style="margin:6px 0;">${i18n.share_label || "Share"}: ${valText}</div>
               <div style="display:flex; gap:8px; margin-top:8px;">
@@ -313,8 +315,11 @@
         else if (b.issuer === "ca") listNames.push(i18n.lists_ca || "CA");
       });
       const badgeStr = listNames.join(" · ");
+      const topStageTag = (m.top_country && m.top_country.stage && m.top_country.stage !== state.stage)
+        ? ` · ${i18n[m.top_country.stage] || m.top_country.stage}`
+        : "";
       const topStr = m.top_country
-        ? `${m.top_country.name} · ${window.formatNum(m.top_country.share_pct, 1)}%`
+        ? `${m.top_country.name} · ${window.formatNum(m.top_country.share_pct, 1)}%${topStageTag}`
         : (i18n.na || "NA");
       return `
       <div class="mineral-row ${m.id === state.mineral ? "active" : ""}" data-mineral="${m.id}">
@@ -368,7 +373,9 @@
 
     const legendMeta = document.getElementById("legendMeta");
     if (legendMeta) {
-      legendMeta.textContent = `${state.stage.toUpperCase()} · ${state.mineral.toUpperCase()} · ${stData.year} · % · ${stData.source}`;
+      const mLabel = (window._mineralNamesMap || {})[state.mineral] || state.mineral.toUpperCase();
+      const stageLabel = i18n[state.stage] || state.stage;
+      legendMeta.textContent = `${stageLabel} · ${mLabel} · ${stData.year} · % · ${stData.source}`;
     }
 
     const sumBody = document.getElementById("mineralSummaryBody");
@@ -688,16 +695,28 @@
       window.location.href = url;
     });
 
-    // Sidebar collapse & reopen (collapsed by default in Explore mode so map stays wide open)
+    // Sidebar collapse & reopen (persisted in localStorage — UX-02)
     const sidebarEl = document.getElementById("layersSidebar");
-    if (sidebarEl && state.mode === "explore") {
+    const savedCol = localStorage.getItem("cmi_layers_collapsed");
+    if (sidebarEl && (savedCol === "1" || (savedCol === null && state.mode === "explore"))) {
       sidebarEl.classList.add("collapsed");
     }
     document.getElementById("collapseSidebarBtn")?.addEventListener("click", () => {
       sidebarEl?.classList.add("collapsed");
+      localStorage.setItem("cmi_layers_collapsed", "1");
     });
     document.getElementById("openLayersBtn")?.addEventListener("click", () => {
       sidebarEl?.classList.remove("collapsed");
+      localStorage.setItem("cmi_layers_collapsed", "0");
+    });
+
+    // Keyboard support for Tours (UX-08: Left / Right / Esc)
+    document.addEventListener("keydown", (e) => {
+      const tp = document.getElementById("tourPanel");
+      if (!tp || !tp.classList.contains("open")) return;
+      if (e.key === "ArrowRight") moveTour(1);
+      else if (e.key === "ArrowLeft") moveTour(-1);
+      else if (e.key === "Escape") { tp.classList.remove("open"); state.tourId = null; }
     });
 
     // Scenarios & Tours & Pulse
@@ -795,11 +814,14 @@
     if (!tour) return;
     const stop = tour.stops[state.tourStop];
     document.getElementById("tourTitle").textContent = tour.title;
-    document.getElementById("tourStep").textContent = `STOP ${state.tourStop + 1} OF ${tour.stops.length}`;
+    const stepTpl = i18n.stop_of || "Stop {n} of {total}";
+    document.getElementById("tourStep").textContent = stepTpl.replace("{n}", state.tourStop + 1).replace("{total}", tour.stops.length);
     document.getElementById("tourText").textContent = stop.text;
     state.mineral = stop.mineral;
     state.stage = stop.stage;
     state.layers = new Set(stop.layers);
+    document.querySelectorAll("[data-stage]").forEach((b) => b.classList.toggle("active", b.dataset.stage === state.stage));
+    document.querySelectorAll("[data-layer]").forEach((c) => { c.checked = state.layers.has(c.dataset.layer); });
     if (map) {
       map.flyTo({ center: [stop.lon, stop.lat], zoom: stop.zoom, bearing: stop.bearing || 0, pitch: stop.pitch || 0, duration: 2200 });
     }
@@ -816,13 +838,18 @@
         modal.classList.add("open");
         const res = await fetch(`/api/pulse?lang=${lang}`);
         const data = await res.json();
-        document.getElementById("pulseBody").innerHTML = (data.items || []).map((it) => `
+        document.getElementById("pulseBody").innerHTML = (data.items || []).map((it) => {
+          const srcHtml = (it.source || "").startsWith("http")
+            ? `<a href="${it.source}" target="_blank" rel="noopener">${it.source}</a>`
+            : it.source;
+          return `
           <div style="padding:12px 0; border-bottom:1px solid var(--border-subtle);">
-            <div class="label-mono" style="color:var(--accent)">${it.kind} · ${it.published_at} · ${it.source}</div>
+            <div class="label-mono" style="color:var(--accent)">${it.kind_label || it.kind} · ${it.published_at} · ${srcHtml}</div>
             <div style="font-weight:600; margin:4px 0;">${it.title}</div>
             <div style="font-size:13px; color:var(--text-secondary);">${it.summary}</div>
           </div>
-        `).join("");
+        `;
+        }).join("");
       });
     }
     closeBtn?.addEventListener("click", () => modal.classList.remove("open"));

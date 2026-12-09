@@ -2,32 +2,35 @@
 {% block content %}
 <main class="page-container">
   <div class="card">
-    <form method="get" action="{{ prefix }}/compare" style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
-      <select name="a" style="height:36px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--compare-a); border-radius:8px; padding:0 10px;">
+    <form method="get" action="{{ prefix }}/compare" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+      <label for="cmpCountryFilter" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0);">{{ t.search_placeholder }}</label>
+      <input id="cmpCountryFilter" type="text" placeholder="{{ t.search_placeholder }}"
+             style="height:36px; width:180px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--border-subtle); border-radius:8px; padding:0 10px; font-size:13px;">
+      <select id="cmpSelA" name="a" aria-label="{{ t.country_a }}" style="height:36px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--compare-a); border-radius:8px; padding:0 10px;">
         {% for c in countries %}
           <option value="{{ c.iso3 }}" {{ 'selected' if c.iso3 == a else '' }}>A: {{ c.name }} ({{ c.iso3 }})</option>
         {% endfor %}
       </select>
-      <a class="btn btn-icon" href="{{ prefix }}/compare?a={{ b }}&b={{ a }}&mineral={{ mineral }}" title="{{ t.swap_btn }}">⇄</a>
-      <select name="b" style="height:36px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--compare-b); border-radius:8px; padding:0 10px;">
+      <a class="btn btn-icon" href="{{ prefix }}/compare?a={{ b }}&b={{ a }}&mineral={{ mineral }}{% if year %}&year={{ year }}{% endif %}" title="{{ t.swap_btn }}" aria-label="{{ t.swap_btn }}">⇄</a>
+      <select id="cmpSelB" name="b" aria-label="{{ t.country_b }}" style="height:36px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--compare-b); border-radius:8px; padding:0 10px;">
         {% for c in countries %}
           <option value="{{ c.iso3 }}" {{ 'selected' if c.iso3 == b else '' }}>B: {{ c.name }} ({{ c.iso3 }})</option>
         {% endfor %}
       </select>
-      <select name="mineral" style="height:36px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--border-strong); border-radius:8px; padding:0 10px;">
+      <select name="mineral" aria-label="{{ t.mineral_col }}" style="height:36px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--border-strong); border-radius:8px; padding:0 10px;">
         <option value="all" {{ 'selected' if mineral == 'all' else '' }}>{{ t.all_minerals }}</option>
         {% for m in minerals %}
           <option value="{{ m.id }}" {{ 'selected' if m.id == mineral else '' }}>{{ m.name }} ({{ m.symbol }})</option>
         {% endfor %}
       </select>
       <select name="year" aria-label="{{ t.year_col }}" style="height:36px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--border-strong); border-radius:8px; padding:0 10px; font-family:var(--font-mono);">
-        <option value="0" {{ 'selected' if not year else '' }}>{{ t.year_col }}: Latest</option>
+        <option value="0" {{ 'selected' if not year else '' }}>{{ t.year_col }}: {{ t.latest }}</option>
         {% for yr in [2025, 2024, 2022, 2020, 2015] %}
           <option value="{{ yr }}" {{ 'selected' if year == yr else '' }}>{{ yr }}</option>
         {% endfor %}
       </select>
       <button class="btn btn-primary" type="submit">{{ t.apply_btn }}</button>
-      <a class="btn" href="/api/export.xlsx?page=compare&lang={{ lang }}&a={{ a }}&b={{ b }}&mineral={{ mineral }}">⬇ {{ t.download_xlsx }}</a>
+      <a class="btn" href="/api/export.xlsx?page=compare&lang={{ lang }}&a={{ a }}&b={{ b }}&mineral={{ mineral }}{% if year %}&year={{ year }}{% endif %}">⬇ {{ t.download_xlsx }}</a>
     </form>
   </div>
 
@@ -46,7 +49,7 @@
     <div class="kpi-card">
       <div class="label-mono" style="color:var(--text-secondary)">{{ t.bilateral_volume }}</div>
       <div class="kpi-val">{{ compare_data.bilateral_trade | length }}</div>
-      <div class="mono" style="font-size:12px; color:var(--text-secondary);">HS flows</div>
+      <div class="mono" style="font-size:12px; color:var(--text-secondary);">HS · {{ t.trade }}</div>
     </div>
   </div>
 
@@ -115,7 +118,7 @@
           {% for r in compare_data.rows %}
           <tr data-row-stage="{{ r.stage }}">
             <td>{{ r.mineral_name }} (<span class="notranslate" translate="no">{{ r.mineral_symbol }}</span>)</td>
-            <td class="label-mono">{{ r.stage }}</td>
+            <td class="label-mono">{{ t[r.stage] or r.stage }}</td>
             <td class="mono">
               {% if r.a.status == 'withheld' %}<span class="status-withheld" title="{{ t.withheld_tooltip }}">{{ t.withheld_label }}</span>
               {% elif r.a.status == 'na' %}<span class="status-na">{{ t.na }}</span>
@@ -150,8 +153,8 @@
           <td>{{ f.mineral_name }}</td>
           <td class="mono">{{ f.hs_code }}</td>
           <td class="mono">{{ f.year }}</td>
-          <td class="mono">{{ "{:,.0f}".format(f.value_usd or 0) }} USD</td>
-          <td class="mono">{{ "{:,.0f}".format(f.net_weight_t or 0) }} t</td>
+          <td class="mono">{{ ("{:,.0f}".format(f.value_usd or 0)).replace(",", " ") if lang != 'en' else "{:,.0f}".format(f.value_usd or 0) }} USD</td>
+          <td class="mono">{{ ("{:,.0f}".format(f.net_weight_t or 0)).replace(",", " ") if lang != 'en' else "{:,.0f}".format(f.net_weight_t or 0) }} t</td>
         </tr>
         {% else %}
         <tr><td colspan="7" style="color:var(--text-muted); padding:16px;">
@@ -176,6 +179,16 @@
   const coordB = [{{ compare_data.country_b.lon or 0 }}, {{ compare_data.country_b.lat or 0 }}];
 
   document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("cmpCountryFilter")?.addEventListener("input", (e) => {
+      const q = (e.target.value || "").trim().toLowerCase();
+      ["cmpSelA", "cmpSelB"].forEach((sid) => {
+        const sel = document.getElementById(sid);
+        if (!sel) return;
+        Array.from(sel.options).forEach((opt) => {
+          opt.hidden = Boolean(q && !opt.textContent.toLowerCase().includes(q) && !opt.selected);
+        });
+      });
+    });
     window.renderButterflyChart("butterflyChart", cmpRows, nameA, nameB, "mining");
     window.renderCompareTreemaps("cmpTreemapA", "cmpTreemapB", cmpRows, nameA, nameB, "mining");
 

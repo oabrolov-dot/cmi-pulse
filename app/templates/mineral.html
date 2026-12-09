@@ -18,13 +18,17 @@
       <form method="get" action="{{ prefix }}/mineral/{{ m.slug }}" style="display:flex; align-items:center; gap:6px;">
         <select name="year" onchange="this.form.submit()" aria-label="{{ t.year_col }}" style="height:40px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--border-strong); border-radius:8px; padding:0 10px; font-family:var(--font-mono);">
           <option value="0">{{ t.year_col }}: {{ t.latest }}</option>
-          {% for yr in profile.available_years %}
-            <option value="{{ yr }}" {{ 'selected' if profile.selected_year == yr else '' }}>{{ yr }}</option>
+          {% for yr in profile.all_years %}
+            {% if yr in profile.available_years %}
+              <option value="{{ yr }}" {{ 'selected' if profile.selected_year == yr else '' }}>{{ yr }}</option>
+            {% else %}
+              <option value="{{ yr }}" disabled title="{{ t.na }}">{{ yr }} ({{ t.na }})</option>
+            {% endif %}
           {% endfor %}
         </select>
       </form>
       {% endif %}
-      <a class="btn btn-primary" href="/api/export.xlsx?page=mineral&lang={{ lang }}&mineral={{ m.id }}">⬇ {{ t.download_xlsx }}</a>
+      <a class="btn btn-primary" href="/api/export.xlsx?page=mineral&lang={{ lang }}&mineral={{ m.id }}{% if profile.selected_year %}&year={{ profile.selected_year }}{% endif %}">⬇ {{ t.download_xlsx }}</a>
     </div>
   </div>
 
@@ -48,6 +52,15 @@
       <div class="label-mono" style="font-size:11px; color:var(--text-muted);">
         {{ t['hhi_' ~ m.hhi_processing.level] if m.hhi_processing else '' }}
         {% if m.hhi_processing and m.hhi_processing.has_withheld %} · ⚠ W{% endif %}
+      </div>
+    </div>
+    <div class="kpi-card" title="Composite Supply Risk = 0.40·HHI(mining) + 0.45·HHI(proc) + restrictions + substitutability">
+      <div class="label-mono" style="color:var(--text-secondary)">{% if lang == 'ru' %}Индекс риска поставок{% elif lang == 'uz' %}Yetkazib beriş xavfi{% elif lang == 'uz-cyrl' %}Етказиб бериш хавфи{% else %}Supply Risk Index{% endif %}</div>
+      <div class="kpi-val" style="color:{{ 'var(--critical)' if m.composite_risk.level in ('critical','high') else 'var(--accent)' }}">
+        {{ m.composite_risk.score }} / 100
+      </div>
+      <div class="label-mono" style="font-size:11px; color:var(--text-muted);">
+        {{ t['hhi_' ~ m.composite_risk.level] }}
       </div>
     </div>
     <div class="kpi-card">
@@ -103,7 +116,7 @@
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <h3 style="margin:0;">{{ t.mining }} (%)</h3>
-        <a class="btn btn-icon" href="/api/export.xlsx?page=mineral&lang={{ lang }}&mineral={{ m.id }}&stage=mining" title="{{ t.download_xlsx }}" aria-label="{{ t.download_xlsx }}">⬇</a>
+        <a class="btn btn-icon" href="/api/export.xlsx?page=mineral&lang={{ lang }}&mineral={{ m.id }}&stage=mining{% if profile.selected_year %}&year={{ profile.selected_year }}{% endif %}" title="{{ t.download_xlsx }}" aria-label="{{ t.download_xlsx }}">⬇</a>
       </div>
       {% if profile.stages.mining['items'] | rejectattr('status', 'equalto', 'na') | list %}
         <div id="chartMining" role="img" aria-label="{{ m.name }} — {{ t.mining }} (%)" style="height:280px; margin-top:10px;"></div>
@@ -114,7 +127,7 @@
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <h3 style="margin:0;">{{ t.processing }} (%)</h3>
-        <a class="btn btn-icon" href="/api/export.xlsx?page=mineral&lang={{ lang }}&mineral={{ m.id }}&stage=processing" title="{{ t.download_xlsx }}" aria-label="{{ t.download_xlsx }}">⬇</a>
+        <a class="btn btn-icon" href="/api/export.xlsx?page=mineral&lang={{ lang }}&mineral={{ m.id }}&stage=processing{% if profile.selected_year %}&year={{ profile.selected_year }}{% endif %}" title="{{ t.download_xlsx }}" aria-label="{{ t.download_xlsx }}">⬇</a>
       </div>
       {% if profile.stages.processing['items'] | rejectattr('status', 'equalto', 'na') | list %}
         <div id="chartProcessing" role="img" aria-label="{{ m.name }} — {{ t.processing }} (%)" style="height:280px; margin-top:10px;"></div>
@@ -122,25 +135,25 @@
         <div style="padding:32px 0; color:var(--text-muted); font-size:13px;">{{ t.na }} · <a href="{{ prefix }}/methodology">{{ t.methodology }}</a></div>
       {% endif %}
     </div>
-    <div class="card">
-      <h3 style="margin:0;">{{ t.price_5y }}</h3>
-      {% if profile.prices %}
-        <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">{{ profile.prices[0].unit }} · {{ t.source_label }}: {{ profile.prices[0].source }}</div>
-        <div id="chartPrices" role="img" aria-label="{{ m.name }} — {{ t.price_5y }}" style="height:260px; margin-top:8px;"></div>
-      {% else %}
-        <div style="padding:32px 0; color:var(--text-muted); font-size:13px;">{{ t.na }}</div>
-      {% endif %}
-    </div>
   </div>
+  {% if profile.prices %}
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px;">
+      <h3 style="margin:0;">{{ t.price_5y }}</h3>
+      <div style="font-size:12px; color:var(--text-muted);">{{ profile.prices[0].unit }} · {{ t.source_label }}: {{ profile.prices[0].source }}</div>
+    </div>
+    <div id="chartPrices" role="img" aria-label="{{ m.name }} — {{ t.price_5y }}" style="height:260px; margin-top:8px;"></div>
+  </div>
+  {% endif %}
 
   {% if profile.history %}
   <div class="card">
     <h3 style="margin-top:0;">{{ t.history_trend_title }} (2015–2025)</h3>
-    <div id="chartHistory" style="height:280px;"></div>
+    <div id="chartHistory" role="img" aria-label="{{ m.name }} — {{ t.history_trend_title }}" style="height:280px;"></div>
   </div>
   {% endif %}
 
-  <!-- Buyer Dependency Simulator -->
+  <!-- Buyer Dependency Simulator with Parametric Disruption Slider (FEAT-08) -->
   {% if profile.buyer_dependencies %}
   <div class="card" style="border-left:3px solid var(--warning);">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:10px;">
@@ -148,7 +161,14 @@
         <h3 style="margin:0;">{{ t.dep_simulator_title }}</h3>
         <div style="font-size:12px; color:var(--text-secondary);">{{ t.dep_simulator_desc }}</div>
       </div>
-      <select id="simExporterSelect" style="height:34px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--border-strong); border-radius:8px; padding:0 10px;"></select>
+      <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+        <label for="disruptPctSlider" style="font-size:12px; color:var(--text-secondary); display:flex; align-items:center; gap:6px;">
+          <span>−<strong id="disruptPctLabel" class="mono">100</strong>%</span>
+          <input id="disruptPctSlider" type="range" min="10" max="100" step="10" value="100" style="width:100px; accent-color:var(--warning);">
+        </label>
+        <label for="simExporterSelect" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0);">{{ t.exporter }}</label>
+        <select id="simExporterSelect" style="height:34px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--border-strong); border-radius:8px; padding:0 10px;"></select>
+      </div>
     </div>
     <div id="simResults" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:10px;"></div>
   </div>
@@ -184,22 +204,25 @@
     <div class="table-scroll">
       <table class="data-table">
         <thead>
-          <tr><th>{{ t.exporter }}</th><th>{{ t.importer }}</th><th>{{ t.year_col }}</th><th>{{ t.hs_code }}</th><th>{{ t.form }}</th><th id="tradeValCol">{{ t.value_usd }}</th></tr>
+          <tr><th id="tradeColA">{{ t.exporter }}</th><th id="tradeColB">{{ t.importer }}</th><th>{{ t.year_col }}</th><th>{{ t.hs_code }}</th><th>{{ t.form }}</th><th id="tradeValCol">{{ t.value_usd }}</th></tr>
         </thead>
         <tbody id="tradeBody">
           {% for f in profile.trade.flows %}
-          <tr data-form="{{ f.stage_form }}" data-usd="{{ f.value_usd or 0 }}" data-ton="{{ f.element_weight_t or f.net_weight_t or 0 }}">
-            <td><a href="{{ prefix }}/country/{{ f.reporter_iso3 }}">{{ f.reporter_name }}</a></td>
-            <td><a href="{{ prefix }}/country/{{ f.partner_iso3 }}">{{ f.partner_name }}</a></td>
+          <tr data-form="{{ f.stage_form }}" data-usd="{{ f.value_usd or 0 }}" data-ton="{{ f.element_weight_t or f.net_weight_t or 0 }}" data-rep-html="<a href='{{ prefix }}/country/{{ f.reporter_iso3 }}'>{{ f.reporter_name }}</a>" data-par-html="<a href='{{ prefix }}/country/{{ f.partner_iso3 }}'>{{ f.partner_name }}</a>">
+            <td class="trade-col-a"><a href="{{ prefix }}/country/{{ f.reporter_iso3 }}">{{ f.reporter_name }}</a></td>
+            <td class="trade-col-b"><a href="{{ prefix }}/country/{{ f.partner_iso3 }}">{{ f.partner_name }}</a></td>
             <td class="mono">{{ f.year }}</td>
             <td class="mono notranslate" translate="no">{{ f.hs_code }}</td>
             <td>{{ t['form_' ~ f.stage_form] or f.stage_form }}</td>
-            <td class="mono trade-cell" title="{{ '{:,.0f}'.format(f.value_usd or 0) }} USD">{{ "{:,.0f}".format(f.value_usd or 0) }} USD</td>
+            <td class="mono trade-cell" title="{{ '{:,.0f}'.format(f.value_usd or 0) }} USD · {{ f.source }}">{{ "{:,.0f}".format(f.value_usd or 0) }} USD</td>
           </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
+    {% if profile.trade.flows %}
+      <div style="font-size:11px; color:var(--text-muted); margin-top:8px;">{{ t.source_label }}: {{ profile.trade.flows[0].source }}</div>
+    {% endif %}
     <div id="tradeEmptyMsg" style="display:{{ 'block' if not profile.trade.flows else 'none' }}; padding:18px 0; color:var(--text-muted); font-size:13px;">
       {% if not profile.trade.flows %}
         {{ t.no_trade_year }}{% if profile.trade.available_years %}: {{ profile.trade.available_years | join(', ') }}{% endif %}
@@ -272,29 +295,37 @@
       window.showToast(window.KVM_I18N.link_copied || "Copied");
     });
 
-    // Buyer dependency simulator (BUG-02: clean non-duplicated import share)
+    // Buyer dependency simulator with parametric disruption slider (BUG-02 & FEAT-08)
     const simSelect = document.getElementById("simExporterSelect");
     const simBox = document.getElementById("simResults");
+    const disruptSlider = document.getElementById("disruptPctSlider");
+    const disruptLabel = document.getElementById("disruptPctLabel");
     if (simSelect && buyerDeps.length) {
       const exporters = Array.from(new Map(buyerDeps.map((d) => [d.exporter_iso3, d.exporter_name])).entries());
       simSelect.innerHTML = exporters.map(([iso, name]) => `<option value="${iso}">${name} (${iso})</option>`).join("");
       function renderSim() {
         const exp = simSelect.value;
+        const pctFactor = (parseInt(disruptSlider?.value || "100", 10)) / 100.0;
+        if (disruptLabel) disruptLabel.textContent = String(Math.round(pctFactor * 100));
         const impacted = buyerDeps.filter((d) => d.exporter_iso3 === exp);
-        simBox.innerHTML = impacted.map((d) => `
+        simBox.innerHTML = impacted.map((d) => {
+          const effDep = Math.round(d.dependency_pct * pctFactor * 10) / 10;
+          return `
           <div class="kpi-card">
             <div class="label-mono" style="color:var(--warning)">${d.importer_name} (${d.importer_iso3})</div>
-            <div class="kpi-val" style="font-size:20px;">${window.formatNum(d.dependency_pct, 1)}%</div>
-            <div style="font-size:12px; color:var(--text-secondary);">${window.KVM_I18N.import_share_from || "Import share from"} ${d.exporter_name}</div>
-            <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">${d.year || ""} · ${d.unit} · HS ${(d.hs_codes || []).join(", ")} · UN Comtrade</div>
+            <div class="kpi-val" style="font-size:20px;">${window.formatNum(effDep, 1)}%</div>
+            <div style="font-size:12px; color:var(--text-secondary);">{{ t.import_share_from }} ${d.exporter_name}</div>
+            <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">${d.year || ""} · ${d.unit} · HS ${(d.hs_codes || []).join(", ")}</div>
           </div>
-        `).join("");
+        `;
+        }).join("");
       }
       simSelect.addEventListener("change", renderSim);
+      disruptSlider?.addEventListener("input", renderSim);
       renderSim();
     }
 
-    // Trade filters (Form + Export/Import + USD/Tonnes + BUG-09/BUG-10)
+    // Trade filters (Form + Export/Import direction swap + USD/Tonnes + BUG-09/BUG-10)
     let activeForm = "all";
     let tradeUnit = "usd";
     let tradeFlowView = "export";
@@ -303,6 +334,8 @@
     const expBtn = document.getElementById("tradeExpBtn");
     const impBtn = document.getElementById("tradeImpBtn");
     const colHead = document.getElementById("tradeValCol");
+    const colAHead = document.getElementById("tradeColA");
+    const colBHead = document.getElementById("tradeColB");
     const emptyMsg = document.getElementById("tradeEmptyMsg");
 
     function applyTradeView() {
@@ -311,11 +344,21 @@
       if (colHead) {
         colHead.textContent = tradeUnit === "usd" ? (window.KVM_I18N.value_usd || "Value (USD)") : (window.KVM_I18N.weight_t || "Weight (t)");
       }
+      if (colAHead && colBHead) {
+        colAHead.textContent = tradeFlowView === "export" ? (window.KVM_I18N.exporter || "Exporter") : (window.KVM_I18N.importer || "Importer");
+        colBHead.textContent = tradeFlowView === "export" ? (window.KVM_I18N.importer || "Importer") : (window.KVM_I18N.exporter || "Exporter");
+      }
       let visibleCount = 0;
       document.querySelectorAll("#tradeBody tr").forEach((tr) => {
         const okForm = activeForm === "all" || tr.dataset.form === activeForm;
         tr.style.display = okForm ? "" : "none";
         if (okForm) visibleCount += 1;
+        const cA = tr.querySelector(".trade-col-a");
+        const cB = tr.querySelector(".trade-col-b");
+        if (cA && cB && tr.dataset.repHtml && tr.dataset.parHtml) {
+          cA.innerHTML = tradeFlowView === "export" ? tr.dataset.repHtml : tr.dataset.parHtml;
+          cB.innerHTML = tradeFlowView === "export" ? tr.dataset.parHtml : tr.dataset.repHtml;
+        }
         const val = parseFloat(tradeUnit === "usd" ? tr.dataset.usd : tr.dataset.ton);
         const cell = tr.querySelector(".trade-cell");
         if (cell) {

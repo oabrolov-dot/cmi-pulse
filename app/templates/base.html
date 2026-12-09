@@ -12,14 +12,15 @@
   <meta name="twitter:card" content="summary">
   <link rel="canonical" href="{{ request.url }}">
   <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg">
+  <link rel="apple-touch-icon" href="/static/img/logo.svg">
+  <link rel="manifest" href="/static/site.webmanifest">
   <link rel="alternate" hreflang="en" href="{{ path_suffix }}">
   <link rel="alternate" hreflang="ru" href="/ru{{ path_suffix }}">
   <link rel="alternate" hreflang="uz-Latn" href="/uz{{ path_suffix }}">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link href="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.css" rel="stylesheet">
-  <link href="https://unpkg.com/lenis@1.3.11/dist/lenis.css" rel="stylesheet">
+  <link rel="alternate" hreflang="uz-Cyrl" href="/uz-cyrl{{ path_suffix }}">
+  <link rel="stylesheet" href="/static/vendor/fonts/fonts.css?v=20261209">
+  <link rel="stylesheet" href="/static/vendor/maplibre-gl.css?v=20261209">
+  <link rel="stylesheet" href="/static/vendor/lenis.css?v=20261209">
   <script>
     (function () {
       var t = localStorage.getItem("cmi_theme") || "dark";
@@ -52,12 +53,13 @@
         <a class="btn hide-mobile" href="{{ prefix }}/methodology">{{ t.methodology }}</a>
         <a class="btn hide-mobile" href="{{ prefix }}/about">{{ t.about }}</a>
       </nav>
-      <div class="lang-switch" role="navigation" aria-label="Language">
+      <div class="lang-switch" role="navigation" aria-label="{{ t.language_label or 'Язык' }}">
         <a href="{{ path_suffix }}" class="{{ 'active' if lang == 'en' else '' }}" onclick="localStorage.setItem('kvm_lang','en')">EN</a>
         <a href="/ru{{ path_suffix }}" class="{{ 'active' if lang == 'ru' else '' }}" onclick="localStorage.setItem('kvm_lang','ru')">RU</a>
-        <a href="/uz{{ path_suffix }}" class="{{ 'active' if lang == 'uz' else '' }}" onclick="localStorage.setItem('kvm_lang','uz')">UZ</a>
+        <a href="/uz{{ path_suffix }}" class="{{ 'active' if lang == 'uz' else '' }}" onclick="localStorage.setItem('kvm_lang','uz')">Oʻz</a>
+        <a href="/uz-cyrl{{ path_suffix }}" class="{{ 'active' if lang == 'uz-cyrl' else '' }}" onclick="localStorage.setItem('kvm_lang','uz-cyrl')">Ўз</a>
       </div>
-      <button class="btn btn-icon theme-toggle" id="themeToggleBtn" type="button" aria-label="Toggle color theme" title="Dark / Light">
+      <button class="btn btn-icon theme-toggle" id="themeToggleBtn" type="button" aria-label="{{ t.theme_toggle or 'Тема' }}" title="Dark / Light">
         <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="4"></circle>
           <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
@@ -134,12 +136,12 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.js"></script>
-  <script src="https://unpkg.com/deck.gl@8.9.35/dist.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
-  <script src="https://unpkg.com/lenis@1.3.11/dist/lenis.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
+  <script src="/static/vendor/maplibre-gl.js?v=20261209"></script>
+  <script src="/static/vendor/deck.min.js?v=20261209"></script>
+  <script src="/static/vendor/echarts.min.js?v=20261209"></script>
+  <script src="/static/vendor/lenis.min.js?v=20261209"></script>
+  <script src="/static/vendor/gsap.min.js?v=20261209"></script>
+  <script src="/static/vendor/ScrollTrigger.min.js?v=20261209"></script>
   <script>
     window.KVM_I18N = {{ t | tojson }};
     window.KVM_LANG = "{{ lang }}";

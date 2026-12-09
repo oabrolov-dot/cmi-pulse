@@ -9,6 +9,7 @@
 """
 from typing import Any, Dict, List, Optional
 from app.db import db_session
+from app.i18n import db_lang, tr_text
 from app.i18n.uz_ortho import normalize_uz_for_search
 
 
@@ -101,10 +102,11 @@ def _filter_mineral_ids_by_lists(conn, lists_param: str, mode: str) -> Optional[
 
 def hybrid_search(query: str, lang: str = "ru", lists: str = "", mode: str = "any") -> Dict[str, Any]:
     q_raw = (query or "").strip()
-    if lang not in ("en", "ru", "uz"):
+    if lang not in ("en", "ru", "uz", "uz-cyrl"):
         lang = "ru"
 
-    name_col = f"name_{lang}"
+    dl = db_lang(lang)
+    name_col = f"name_{dl}"
     with db_session() as conn:
         allowed_minerals = _filter_mineral_ids_by_lists(conn, lists, mode)
         countries = [dict(r) for r in conn.execute("SELECT * FROM countries").fetchall()]
@@ -126,7 +128,7 @@ def hybrid_search(query: str, lang: str = "ru", lists: str = "", mode: str = "an
             return {
                 "query": "",
                 "results": [],
-                "popular_countries": [{"iso3": c["iso3"], "name": c[name_col], "url": f"/{'' if lang=='en' else lang+'/'}country/{c['iso3']}"} for c in popular],
+                "popular_countries": [{"iso3": c["iso3"], "name": tr_text(c[name_col], lang), "url": f"/{'' if lang=='en' else lang+'/'}country/{c['iso3']}"} for c in popular],
             }
 
         q_norm = normalize_uz_for_search(q_raw)
@@ -178,10 +180,10 @@ def hybrid_search(query: str, lang: str = "ru", lists: str = "", mode: str = "an
             intent_results.append({
                 "type": "region",
                 "id": "CA",
-                "title": {"en": "Central Asia (5 Countries) — Regional Profile", "ru": "Центральная Азия (5 стран) — Сводный профиль", "uz": "Markaziy Osiyo (5 mamlakat) — Hudud profili"}[lang],
+                "title": tr_text({"en": "Central Asia (5 Countries) — Regional Profile", "ru": "Центральная Азия (5 стран) — Сводный профиль", "uz": "Markaziy Osiyo (5 mamlakat) — Hudud profili"}[dl], lang),
                 "subtitle": "UZB · KAZ · KGZ · TJK · TKM",
                 "url": f"{prefix}/region/CA",
-                "action_label": "Region",
+                "action_label": tr_text({"en": "Region", "ru": "Регион", "uz": "Hudud"}[dl], lang),
                 "score": 0,
                 "importance": 100,
             })
@@ -189,10 +191,10 @@ def hybrid_search(query: str, lang: str = "ru", lists: str = "", mode: str = "an
             intent_results.append({
                 "type": "region",
                 "id": "EU",
-                "title": {"en": "European Union (27 Countries) — Regional Profile", "ru": "Европейский Союз (27 стран) — Сводный профиль", "uz": "Yevropa Ittifoqi (27 mamlakat) — Hudud profili"}[lang],
-                "subtitle": "27 EU Member States",
+                "title": tr_text({"en": "European Union (27 Countries) — Regional Profile", "ru": "Европейский Союз (27 стран) — Сводный профиль", "uz": "Yevropa Ittifoqi (27 mamlakat) — Hudud profili"}[dl], lang),
+                "subtitle": "27 EU",
                 "url": f"{prefix}/region/EU",
-                "action_label": "Region",
+                "action_label": tr_text({"en": "Region", "ru": "Регион", "uz": "Hudud"}[dl], lang),
                 "score": 0,
                 "importance": 100,
             })
@@ -207,27 +209,27 @@ def hybrid_search(query: str, lang: str = "ru", lists: str = "", mode: str = "an
                         intent_results.append({
                             "type": "intent",
                             "id": f"intent:{m['id']}:{st_target}",
-                            "title": f"{m[name_col]} — {('Trade' if lang=='en' else ('Торговля' if lang=='ru' else 'Savdo')) if is_trade_intent else ('Leaders' if lang=='en' else ('Лидеры' if lang=='ru' else 'Yetakchilar'))}",
-                            "subtitle": f"{m['symbol']} · Map Analyze",
+                            "title": f"{tr_text(m[name_col], lang)} — {('Trade' if dl=='en' else ('Торговля' if dl=='ru' else 'Savdo')) if is_trade_intent else ('Leaders' if dl=='en' else ('Лидеры' if dl=='ru' else 'Yetakchilar'))}",
+                            "subtitle": f"{m['symbol']} · {tr_text({'en': 'Analyze', 'ru': 'Анализ', 'uz': 'Tahlil'}[dl], lang)}",
                             "url": f"{prefix}/?mineral={m['id']}&stage={st_target}&mode_ui=analyze",
-                            "action_label": "Analyze",
+                            "action_label": tr_text({"en": "Analyze", "ru": "Анализ", "uz": "Tahlil"}[dl], lang),
                             "score": sm,
                             "importance": 50,
                         })
 
         # 1 & 3. Страны
-        reg_map = REGION_LABELS.get(lang, REGION_LABELS["ru"])
+        reg_map = REGION_LABELS.get(dl, REGION_LABELS["ru"])
         for c in countries:
             score = match_country(q_norm, c)
             if score is not None:
-                reg_disp = reg_map.get(c["region"], c["region"])
+                reg_disp = tr_text(reg_map.get(c["region"], c["region"]), lang)
                 item = {
                     "type": "country",
                     "id": c["iso3"],
-                    "title": c[name_col],
+                    "title": tr_text(c[name_col], lang),
                     "subtitle": f"{c['iso3']} · {reg_disp}",
                     "url": f"{prefix}/country/{c['iso3']}",
-                    "action_label": {"en": "Open profile", "ru": "Открыть профиль", "uz": "Profilni ochish"}[lang],
+                    "action_label": tr_text({"en": "Open profile", "ru": "Открыть профиль", "uz": "Profilni ochish"}[dl], lang),
                     "score": score,
                     "importance": importance.get(c["iso3"], 0),
                 }
@@ -261,8 +263,8 @@ def hybrid_search(query: str, lang: str = "ru", lists: str = "", mode: str = "an
                         "id": f"{c['iso3']}:{m['id']}",
                         "country_iso3": c["iso3"],
                         "mineral_id": m["id"],
-                        "title": f"{c[name_col]} → {m[name_col]}",
-                        "subtitle": {"en": "mining, processing, export", "ru": "добыча, переработка, экспорт", "uz": "qazib olish, qayta ishlash, eksport"}[lang],
+                        "title": f"{tr_text(c[name_col], lang)} → {tr_text(m[name_col], lang)}",
+                        "subtitle": tr_text({"en": "mining, processing, export", "ru": "добыча, переработка, экспорт", "uz": "qazib olish, qayta ishlash, eksport"}[dl], lang),
                         "url": f"{prefix}/country/{c['iso3']}?mineral={m['id']}",
                         "score": sc + sm,
                         "importance": importance.get(c["iso3"], 0),
@@ -277,8 +279,8 @@ def hybrid_search(query: str, lang: str = "ru", lists: str = "", mode: str = "an
                     "id": m["id"],
                     "symbol": m["symbol"],
                     "category": m["category"],
-                    "title": f"{m[name_col]} ({m['symbol']})",
-                    "subtitle": m[f"uses_{lang}"],
+                    "title": f"{tr_text(m[name_col], lang)} ({m['symbol']})",
+                    "subtitle": tr_text(m[f"uses_{dl}"], lang),
                     "url": f"{prefix}/mineral/{m['slug']}",
                     "score": sc,
                     "importance": 0,
@@ -286,11 +288,12 @@ def hybrid_search(query: str, lang: str = "ru", lists: str = "", mode: str = "an
 
         # 5. Месторождения и заводы (с русскими/узбекскими алиасами)
         site_q = SITE_ALIASES.get(q_norm, q_norm)
+        is_site_alias = q_norm in SITE_ALIASES
         status_labels = {
             "en": {"production": "production", "development": "development", "exploration": "exploration"},
             "ru": {"production": "добыча", "development": "разработка", "exploration": "разведка"},
             "uz": {"production": "qazib olish", "development": "özlashtirish", "exploration": "qidiruv"},
-        }[lang]
+        }[dl]
         for d in deposits:
             target = normalize_uz_for_search(f"{d['name']} {d.get('operator', '')}")
             sc = _fuzzy_match(site_q, target)
@@ -299,11 +302,11 @@ def hybrid_search(query: str, lang: str = "ru", lists: str = "", mode: str = "an
                     "type": "deposit",
                     "id": d["id"],
                     "title": d["name"],
-                    "subtitle": f"{d['country_iso3']} · {status_labels.get(d['status'], d['status'])}",
+                    "subtitle": f"{d['country_iso3']} · {tr_text(status_labels.get(d['status'], d['status']), lang)}",
                     "lat": d["lat"],
                     "lon": d["lon"],
                     "url": f"{prefix}/?lat={d['lat']}&lon={d['lon']}&zoom=6",
-                    "action_label": {"en": "Deposit", "ru": "Объект", "uz": "Kon"}[lang],
+                    "action_label": tr_text({"en": "Deposit", "ru": "Объект", "uz": "Kon"}[dl], lang),
                     "score": sc,
                     "importance": 0,
                 })
@@ -319,7 +322,7 @@ def hybrid_search(query: str, lang: str = "ru", lists: str = "", mode: str = "an
                     "lat": f["lat"],
                     "lon": f["lon"],
                     "url": f"{prefix}/?lat={f['lat']}&lon={f['lon']}&zoom=6",
-                    "action_label": {"en": "Facility", "ru": "Завод", "uz": "Zavod"}[lang],
+                    "action_label": tr_text({"en": "Facility", "ru": "Завод", "uz": "Zavod"}[dl], lang),
                     "score": sc,
                     "importance": 0,
                 })
@@ -329,14 +332,17 @@ def hybrid_search(query: str, lang: str = "ru", lists: str = "", mode: str = "an
         for grp in (exact_minerals, exact_countries, combo_results, other_minerals, partial_countries, site_results):
             grp.sort(key=lambda x: (x["score"], -x["importance"], x["title"]))
 
-        results = intent_results + exact_minerals + exact_countries + combo_results + other_minerals + partial_countries + site_results
+        if is_site_alias and site_results:
+            results = site_results + intent_results + exact_minerals + exact_countries + combo_results + other_minerals + partial_countries
+        else:
+            results = intent_results + exact_minerals + exact_countries + combo_results + other_minerals + partial_countries + site_results
         if not results:
             conn.execute("INSERT INTO search_misses (query, lang) VALUES (?, ?)", (q_raw, lang))
             popular = sorted(countries, key=lambda c: importance.get(c["iso3"], 0), reverse=True)[:3]
             return {
                 "query": q_raw,
                 "results": [],
-                "popular_countries": [{"iso3": c["iso3"], "name": c[name_col], "url": f"{prefix}/country/{c['iso3']}"} for c in popular],
+                "popular_countries": [{"iso3": c["iso3"], "name": tr_text(c[name_col], lang), "url": f"{prefix}/country/{c['iso3']}"} for c in popular],
             }
 
         return {"query": q_raw, "results": results[:20], "popular_countries": []}

@@ -3,7 +3,7 @@
 <main class="page-container">
   <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
     <div>
-      <div class="label-mono" style="color:var(--accent)">REGIONAL BLOC · {{ region.code }}</div>
+      <div class="label-mono" style="color:var(--accent)">{{ t.regional_bloc }} · {{ region.code }}</div>
       <h1 style="margin:4px 0 0; font-size:28px;">{{ region.title }}</h1>
     </div>
     <div style="display:flex; gap:8px;">
@@ -43,7 +43,8 @@
 
   <div class="card">
     <h2 style="margin-top:0;">{{ t.country_treemap_title }}</h2>
-    <div id="regionTreemap" style="height:300px; margin-bottom:20px;"></div>
+    <div id="regionTreemap" role="img" aria-label="{{ region.title }} — {{ t.country_treemap_title }}" style="height:300px; margin-bottom:20px;"></div>
+    <div class="table-scroll">
     <table class="data-table">
       <thead>
         <tr>
@@ -54,7 +55,7 @@
         {% for s in region.stats %}
         <tr>
           <td><a href="{{ prefix }}/mineral/{{ s.slug }}">{{ s.mineral_name }} (<span class="notranslate" translate="no">{{ s.symbol }}</span>)</a></td>
-          <td class="label-mono">{{ s.stage }}</td>
+          <td class="label-mono">{{ t[s.stage] or s.stage }}</td>
           <td class="mono">{{ s.year }}</td>
           <td class="mono">{{ "{:,.0f}".format(s.value) }} {{ s.unit }}</td>
           <td class="mono" style="color:var(--accent);">{{ "%.1f"|format(s.share_pct) }}%</td>
@@ -62,6 +63,7 @@
         {% endfor %}
       </tbody>
     </table>
+    </div>
   </div>
 </main>
 {% endblock %}

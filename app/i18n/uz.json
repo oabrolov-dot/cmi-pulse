@@ -142,5 +142,11 @@
   "no_trade_form": "Tanlangan mahsulot şakli böyiça yozuvlar yöq",
   "processing_na": "Qayta işlaş: maʼlumot yöq",
   "regional_bloc": "Hududiy blok",
-  "capacity_undisclosed": "quvvat oşkor qilinmagan"
+  "capacity_undisclosed": "quvvat oşkor qilinmagan",
+  "data_label": "Maʼlumot",
+  "status_production": "qazib oliş",
+  "status_development": "özlaştiriş",
+  "status_exploration": "qidiruv",
+  "theme_toggle": "Mavzuni almaştiriş",
+  "language_label": "Til"
 }

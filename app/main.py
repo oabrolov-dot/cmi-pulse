@@ -43,11 +43,11 @@ def create_app() -> FastAPI:
         response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; "
-            "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://unpkg.com https://cdn.jsdelivr.net; "
-            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; "
-            "font-src 'self' https://fonts.gstatic.com data:; "
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; "
+            "style-src 'self' 'unsafe-inline'; "
+            "font-src 'self' data:; "
             "img-src 'self' data: blob: https://*.basemaps.cartocdn.com https://server.arcgisonline.com https://tile.openstreetmap.org; "
-            "connect-src 'self' https://*.basemaps.cartocdn.com https://server.arcgisonline.com https://unpkg.com https://cdn.jsdelivr.net; "
+            "connect-src 'self' https://*.basemaps.cartocdn.com https://server.arcgisonline.com https://demotiles.maplibre.org; "
             "worker-src 'self' blob:;"
         )
         path = request.url.path
@@ -57,7 +57,7 @@ def create_app() -> FastAPI:
             else:
                 response.headers["Cache-Control"] = "public, max-age=300"
         elif response.headers.get("content-type", "").startswith("text/html"):
-            response.headers["Cache-Control"] = "public, max-age=300"
+            response.headers["Cache-Control"] = "public, max-age=0, must-revalidate"
         return response
 
     @app.exception_handler(404)
@@ -65,7 +65,7 @@ def create_app() -> FastAPI:
         path = request.url.path
         if path.startswith("/api/"):
             return JSONResponse({"detail": getattr(exc, "detail", "Not Found")}, status_code=404)
-        lang = "ru" if path.startswith("/ru") else ("uz" if path.startswith("/uz") else "en")
+        lang = "ru" if path.startswith("/ru") else ("uz-cyrl" if path.startswith("/uz-cyrl") else ("uz" if path.startswith("/uz") else "en"))
         ctx = pages._ctx(request, lang, "/", "404 — CMI")
         return pages.templates.TemplateResponse(request, "404.html", ctx, status_code=404)
 

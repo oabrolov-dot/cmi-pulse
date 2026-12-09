@@ -31,10 +31,11 @@ def _build_rows(
     country_iso3: Optional[str] = None,
     compare_pair: Optional[List[str]] = None,
     stage: Optional[str] = None,
+    year: Optional[int] = None,
     lists: str = "",
     mode: str = "any",
 ) -> List[Dict[str, Any]]:
-    name_col = f"name_{lang}" if lang in ("en", "ru", "uz") else "name_ru"
+    lang_col = "uz" if lang == "uz-cyrl" else (lang if lang in ("en", "ru", "uz") else "ru")
     allowed = get_allowed_mineral_ids(conn, lists, mode)
 
     sql = """
@@ -58,6 +59,9 @@ def _build_rows(
     if stage and stage != "all":
         sql += " AND s.stage = ?"
         params.append(stage)
+    if year and year > 0:
+        sql += " AND s.year = ?"
+        params.append(year)
     sql += " ORDER BY s.mineral_id, s.stage, s.year DESC, s.share_pct DESC"
 
     rows = conn.execute(sql, params).fetchall()
@@ -78,8 +82,8 @@ def _build_rows(
         val = None if r["status"] in ("withheld", "na", "below", "unconverted") else r["value"]
         out.append({
             "country_iso3": r["country_iso3"],
-            "country_name": r[f"c_{lang}"],
-            "mineral": r[f"m_{lang}"],
+            "country_name": r[f"c_{lang_col}"],
+            "mineral": r[f"m_{lang_col}"],
             "stage": r["stage"],
             "year": int(r["year"]),
             "value": float(val) if val is not None else None,
@@ -100,11 +104,12 @@ def generate_xlsx(
     country_iso3: Optional[str] = None,
     compare_pair: Optional[List[str]] = None,
     stage: Optional[str] = None,
+    year: Optional[int] = None,
     lists: str = "",
     mode: str = "any",
     view_url: str = "",
 ) -> Path:
-    if lang not in ("en", "ru", "uz"):
+    if lang not in ("en", "ru", "uz", "uz-cyrl"):
         lang = "ru"
 
     with db_session() as conn:
@@ -112,16 +117,16 @@ def generate_xlsx(
         snapshot = snap_row["v"] if snap_row and snap_row["v"] else datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
         cache_key = hashlib.sha256(
-            f"{page}|{lang}|{mineral_id}|{country_iso3}|{compare_pair}|{stage}|{lists}|{mode}|{snapshot}".encode()
+            f"{page}|{lang}|{mineral_id}|{country_iso3}|{compare_pair}|{stage}|{year}|{lists}|{mode}|{snapshot}".encode()
         ).hexdigest()[:16]
         today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-        filters_slug = "-".join(filter(None, [country_iso3, "-".join(compare_pair) if compare_pair else "", mineral_id, stage])) or "all"
+        filters_slug = "-".join(filter(None, [country_iso3, "-".join(compare_pair) if compare_pair else "", mineral_id, stage, str(year) if year else ""])) or "all"
         filename = f"cmi-pulse_{page}_{filters_slug}_{today}_{cache_key}.xlsx"
         out_path = XLSX_CACHE_DIR / filename
         if out_path.exists():
             return out_path
 
-        rows = _build_rows(conn, lang, mineral_id, country_iso3, compare_pair, stage, lists, mode)
+        rows = _build_rows(conn, lang, mineral_id, country_iso3, compare_pair, stage, year, lists, mode)
         if len(rows) > XLSX_MAX_ROWS:
             raise ValueError("ROW_LIMIT_EXCEEDED")
 

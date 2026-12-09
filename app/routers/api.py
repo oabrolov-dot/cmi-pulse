@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 
 from app.config import API_RATE_LIMIT_PER_MIN, XLSX_RATE_LIMIT_PER_HOUR
 from app.db import db_session
+from app.i18n import db_lang, tr_text
 from app.services.export_xlsx import generate_xlsx
 from app.services.search import hybrid_search
 from app.services.stats import (
@@ -58,17 +59,18 @@ def api_mineral_profile(request: Request, slug: str, lang: str = "ru"):
 
 
 @router.get("/countries")
+@router.get("/v1/countries")
 def api_countries(request: Request, lang: str = "ru"):
     _check_rate_limit(_api_hits, request.client.host if request.client else "local", API_RATE_LIMIT_PER_MIN, 60)
-    col = f"name_{lang}" if lang in ("en", "ru", "uz") else "name_ru"
+    col = f"name_{db_lang(lang)}"
     with db_session() as conn:
-        rows = conn.execute("SELECT * FROM countries ORDER BY is_ca DESC, name_en").fetchall()
+        rows = conn.execute("SELECT * FROM countries WHERE iso3 != 'ATA' ORDER BY is_ca DESC, name_en").fetchall()
         return {
             "countries": [
                 {
                     "iso3": r["iso3"],
                     "iso2": r["iso2"],
-                    "name": r[col],
+                    "name": tr_text(r[col], lang),
                     "region": r["region"],
                     "is_ca": bool(r["is_ca"]),
                     "lat": r["lat"],
@@ -134,13 +136,14 @@ def api_trade(
             params.append(stage_form)
         sql += " ORDER BY t.value_usd DESC"
         rows = conn.execute(sql, params).fetchall()
+        dl = db_lang(lang)
         flows = []
         for r in rows:
             flows.append({
                 "reporter_iso3": r["reporter_iso3"],
-                "reporter_name": r[f"rep_{lang}"],
+                "reporter_name": tr_text(r[f"rep_{dl}"], lang),
                 "partner_iso3": r["partner_iso3"],
-                "partner_name": r[f"par_{lang}"],
+                "partner_name": tr_text(r[f"par_{dl}"], lang),
                 "source_coords": [r["rep_lon"], r["rep_lat"]],
                 "target_coords": [r["par_lon"], r["par_lat"]],
                 "hs_code": r["hs_code"],
@@ -203,30 +206,32 @@ def api_search(
 
 @router.get("/tours")
 def api_tours(lang: str = "ru"):
-    col = f"title_{lang}" if lang in ("en", "ru", "uz") else "title_ru"
+    dl = db_lang(lang)
+    col = f"title_{dl}"
     with db_session() as conn:
         rows = conn.execute("SELECT * FROM tours").fetchall()
         out = []
         for r in rows:
             stops = json.loads(r["stops_json"])
             for s in stops:
-                s["text"] = s.get(f"text_{lang}", s.get("text_en", ""))
-            out.append({"id": r["id"], "slug": r["slug"], "title": r[col], "category": r["category"], "stops": stops})
+                s["text"] = tr_text(s.get(f"text_{dl}", s.get("text_en", "")), lang)
+            out.append({"id": r["id"], "slug": r["slug"], "title": tr_text(r[col], lang), "category": r["category"], "stops": stops})
         return {"tours": out}
 
 
 @router.get("/scenarios")
 def api_scenarios(lang: str = "ru"):
-    tcol = f"title_{lang}" if lang in ("en", "ru", "uz") else "title_ru"
-    dcol = f"description_{lang}" if lang in ("en", "ru", "uz") else "description_ru"
+    dl = db_lang(lang)
+    tcol = f"title_{dl}"
+    dcol = f"description_{dl}"
     with db_session() as conn:
         rows = conn.execute("SELECT * FROM scenarios").fetchall()
         return {
             "scenarios": [
                 {
                     "id": r["id"],
-                    "title": r[tcol],
-                    "description": r[dcol],
+                    "title": tr_text(r[tcol], lang),
+                    "description": tr_text(r[dcol], lang),
                     "icon": r["icon"],
                     "layers": json.loads(r["layers_json"]),
                     "mineral_id": r["mineral_id"],
@@ -240,8 +245,14 @@ def api_scenarios(lang: str = "ru"):
 
 @router.get("/pulse")
 def api_pulse(lang: str = "ru"):
-    tcol = f"title_{lang}" if lang in ("en", "ru", "uz") else "title_ru"
-    scol = f"summary_{lang}" if lang in ("en", "ru", "uz") else "summary_ru"
+    dl = db_lang(lang)
+    tcol = f"title_{dl}"
+    scol = f"summary_{dl}"
+    kind_map = {
+        "en": {"price": "Price", "restriction": "Restriction", "news": "News"},
+        "ru": {"price": "Цена", "restriction": "Ограничения", "news": "Новости"},
+        "uz": {"price": "Narx", "restriction": "Çeklovlar", "news": "Yangiliklar"},
+    }[dl]
     with db_session() as conn:
         rows = conn.execute("SELECT * FROM pulse_items ORDER BY published_at DESC").fetchall()
         return {
@@ -250,10 +261,11 @@ def api_pulse(lang: str = "ru"):
                     "id": r["id"],
                     "published_at": r["published_at"],
                     "kind": r["kind"],
+                    "kind_label": tr_text(kind_map.get(r["kind"], r["kind"]), lang),
                     "mineral_id": r["mineral_id"],
                     "country_iso3": r["country_iso3"],
-                    "title": r[tcol],
-                    "summary": r[scol],
+                    "title": tr_text(r[tcol], lang),
+                    "summary": tr_text(r[scol], lang),
                     "delta_pct": r["delta_pct"],
                     "source": r["source"],
                 }
@@ -287,6 +299,7 @@ def api_export_xlsx(
             country_iso3=country,
             compare_pair=pair,
             stage=stage,
+            year=year,
             lists=lists,
             mode=mode,
             view_url=str(request.url),

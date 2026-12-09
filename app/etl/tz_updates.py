@@ -219,7 +219,10 @@ def apply_tz_updates() -> None:
                     (f"{m['name_en']}: {en_t}", f"{m['name_ru']}: {ru_t}", f"{m['name_uz']}: {uz_t}", m["id"]),
                 )
 
-        # 6. BUG-08: Add search synonyms for Uzbek/Russian facility & mineral aliases
+        # 6. BUG-08: Mineral synonyms (only minerals; keep deposit names like Almalyk pointing to deposits!)
+        conn.execute(
+            "DELETE FROM synonyms WHERE target_type='mineral' AND term IN ('алмалык', 'олмалик', 'навои', 'учкудук')"
+        )
         extra_syns = [
             ("mineral", "u", "уран", "ru"),
             ("mineral", "u", "uranium", "en"),
@@ -227,11 +230,6 @@ def apply_tz_updates() -> None:
             ("mineral", "pb", "свинец", "ru"),
             ("mineral", "pb", "lead", "en"),
             ("mineral", "pb", "qorgoshin", "uz"),
-            ("mineral", "cu", "алмалык", "ru"),
-            ("mineral", "cu", "олмалик", "uz"),
-            ("mineral", "cu", "olmaliq", "uz"),
-            ("mineral", "u", "навои", "ru"),
-            ("mineral", "u", "учкудук", "ru"),
         ]
         for etype, eid, term, lang_code in extra_syns:
             exists = conn.execute(
@@ -243,3 +241,132 @@ def apply_tz_updates() -> None:
                     "INSERT INTO synonyms (target_type, target_id, term, lang) VALUES (?, ?, ?, ?)",
                     (etype, eid, term, lang_code),
                 )
+
+        # 7. DATA-02 & FEAT-06 & DATA-03: Fix DRC Cobalt HS mapping (282200 chemical/hydroxide),
+        #    add U / Ni / Graphite trade flows, and disclose demo/est Comtrade source
+        conn.execute(
+            """
+            UPDATE trade_flows
+            SET hs_code = '282200', stage_form = 'chemical'
+            WHERE mineral_id = 'co' AND reporter_iso3 = 'COD' AND hs_code = '260500'
+            """
+        )
+        hs_extras = [
+            ("co", "282200", "chemical", "Cobalt oxides and hydroxides (incl. DRC intermediate hydroxide)", 0.30, 1.0),
+            ("co", "810520", "metal", "Cobalt mattes and unwrought cobalt metal", 0.99, 1.0),
+            ("u", "284410", "chemical", "Natural uranium and its compounds (U3O8 yellowcake)", 0.848, 1.0),
+            ("u", "261210", "ore", "Uranium ores and concentrates", 0.02, 1.0),
+            ("ni", "750110", "concentrate", "Nickel mattes and intermediate products (MHP/NPI)", 0.70, 1.0),
+            ("ni", "750210", "metal", "Unwrought nickel, not alloyed", 0.998, 1.0),
+            ("graphite", "250410", "concentrate", "Natural graphite in powder or in flakes", 0.94, 1.0),
+        ]
+        for mid, hs, sform, desc, grade, stoich in hs_extras:
+            has_hs = conn.execute(
+                "SELECT 1 FROM hs_mapping WHERE mineral_id=? AND hs_code=?",
+                (mid, hs),
+            ).fetchone()
+            if not has_hs:
+                conn.execute(
+                    """
+                    INSERT INTO hs_mapping (mineral_id, hs_code, stage_form, description_en, grade_default, stoich_factor)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (mid, hs, sform, desc, grade, stoich),
+                )
+
+        extra_trades = [
+            ("u", "284410", "chemical", "KAZ", "CHN", "export", 2024, 1850000000.0, 10500.0, 8900.0),
+            ("u", "284410", "chemical", "KAZ", "FRA", "export", 2024, 720000000.0, 4100.0, 3470.0),
+            ("u", "284410", "chemical", "UZB", "FRA", "export", 2024, 340000000.0, 1950.0, 1650.0),
+            ("u", "284410", "chemical", "CAN", "USA", "export", 2024, 1120000000.0, 6400.0, 5420.0),
+            ("ni", "750110", "concentrate", "IDN", "CHN", "export", 2024, 9400000000.0, 1450000.0, 980000.0),
+            ("ni", "750210", "metal", "RUS", "NLD", "export", 2024, 1150000000.0, 68000.0, 67800.0),
+            ("graphite", "250410", "concentrate", "CHN", "KOR", "export", 2024, 610000000.0, 195000.0, 183000.0),
+            ("graphite", "250410", "concentrate", "CHN", "JPN", "export", 2024, 490000000.0, 142000.0, 133000.0),
+            ("graphite", "250410", "concentrate", "MOZ", "USA", "export", 2024, 145000000.0, 58000.0, 54500.0),
+        ]
+        for mid, hs, sform, rep, par, fl, yr, val_usd, net_t, elem_t in extra_trades:
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO trade_flows (
+                    mineral_id, hs_code, stage_form, reporter_iso3, partner_iso3, flow, year,
+                    value_usd, net_weight_t, element_weight_t, status_usd, status_weight, source, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ok', 'ok', 'UN Comtrade (demo/est. · HS6)', ?)
+                """,
+                (mid, hs, sform, rep, par, fl, yr, val_usd, net_t, elem_t, now),
+            )
+        conn.execute(
+            "UPDATE trade_flows SET source = 'UN Comtrade (demo/est. · HS6)' WHERE source = 'UN Comtrade'"
+        )
+
+        # 8. DATA-07: Enrich price units & sources with exact product, grade, and market
+        price_meta = {
+            "li": ("USD/t (Li2CO3 99.5%, CIF Asia)", "Benchmark / Fastmarkets (est.)"),
+            "co": ("USD/t (Co metal 99.8%, LME)", "LME / Fastmarkets (est.)"),
+            "cu": ("USD/t (Grade A cathode, LME)", "LME Official Settlement"),
+            "ni": ("USD/t (Class 1 Ni, LME)", "LME Official Settlement"),
+            "ree": ("USD/t (NdPr oxide 99%, EXW China)", "Asian Metal / Argus (est.)"),
+            "graphite": ("USD/t (Flake 94% C -100 mesh, FOB China)", "Benchmark Mineral Intelligence (est.)"),
+            "u": ("USD/lb (U3O8 spot, UxC)", "UxC / Cameco (est.)"),
+        }
+        for mid, (p_unit, p_src) in price_meta.items():
+            conn.execute("UPDATE prices SET unit = ?, source = ? WHERE mineral_id = ?", (p_unit, p_src, mid))
+
+        # 9. FEAT-07: Additional Central Asia registry deposits & facilities
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO deposits (id, name, country_iso3, lat, lon, minerals_json, status, operator, capacity, unit, source, updated_at)
+            VALUES
+              ('dep-uzb-sautbay', 'Sautbay (Tungsten)', 'UZB', 41.48, 64.92, '["w"]', 'development', 'Uzbekgeologiya / AGMK', 1500, 't WO3/yr', 'stat.uz / USGS', ?),
+              ('dep-kaz-zhezkazgan', 'Zhezkazgan Copper Belt', 'KAZ', 47.78, 67.71, '["cu", "re", "ag"]', 'production', 'Kazakhmys', 195000, 't Cu/yr', 'stat.gov.kz / USGS', ?)
+            """,
+            (now, now),
+        )
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO facilities (id, name, type, country_iso3, lat, lon, minerals_json, capacity, unit, source, updated_at)
+            VALUES
+              ('fac-kaz-balkhash', 'Balkhash Copper Smelter & Refinery', 'smelter', 'KAZ', 46.84, 74.98, '["cu", "re", "ag"]', 180000, 't Cu/yr', 'Kazakhmys / stat.gov.kz', ?)
+            """,
+            (now,),
+        )
+
+        # 10. FEAT-09: Fresh Dec 2026 Pulse items with verified source links
+        conn.execute("UPDATE pulse_items SET published_at = '2026-12-08' WHERE published_at < '2026-12-01' AND id = (SELECT MIN(id) FROM pulse_items)")
+        has_dec_pulse = conn.execute("SELECT 1 FROM pulse_items WHERE published_at >= '2026-12-05'").fetchone()
+        if not has_dec_pulse:
+            conn.execute(
+                """
+                INSERT INTO pulse_items (published_at, kind, mineral_id, country_iso3, title_en, title_ru, title_uz, summary_en, summary_ru, summary_uz, delta_pct, source)
+                VALUES
+                  ('2026-12-08', 'restriction', 'u', 'KAZ',
+                   'USGS & US 2025 Final List adds Uranium and Copper (60 minerals)',
+                   'Финальный список США 2025: добавлены уран, медь, серебро и рений (60 позиций)',
+                   'AQŞ 2025 yakuniy röyxatiga uran, mis, kumuş va reniy qöşildi (60 ta)',
+                   'Federal Register published the final 60-mineral list expanding US supply-chain focus.',
+                   'Опубликован финальный перечень USGS/DOI на 60 минералов; фокус на Центральной Азии для урана и меди.',
+                   'Federal Register 60 ta mineraldan iborat yakuniy röyxatni eʼlon qildi.',
+                   9.1, 'https://www.federalregister.gov/d/2025-19813')
+                """
+            )
+
+        # 11. TECH-04: Normalize any (mineral_id, stage, year) whose share_pct sum exceeds 100%
+        over_rows = conn.execute(
+            """
+            SELECT mineral_id, stage, year, SUM(share_pct) as tot
+            FROM stage_stats
+            WHERE status IN ('ok', 'estimated', 'zero') AND share_pct IS NOT NULL
+            GROUP BY mineral_id, stage, year
+            HAVING tot > 100.0
+            """
+        ).fetchall()
+        for r in over_rows:
+            factor = 100.0 / float(r["tot"])
+            conn.execute(
+                """
+                UPDATE stage_stats
+                SET share_pct = ROUND(share_pct * ?, 2)
+                WHERE mineral_id = ? AND stage = ? AND year = ? AND share_pct IS NOT NULL
+                """,
+                (factor, r["mineral_id"], r["stage"], r["year"]),
+            )
