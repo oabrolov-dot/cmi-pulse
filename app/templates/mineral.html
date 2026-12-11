@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% block content %}
 {% set m = profile.mineral %}
+{% set ana = profile.analytics %}
 <main class="page-container">
+  <!-- Header Card -->
   <div class="card" style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px;">
     <div>
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
@@ -10,10 +12,18 @@
         {% for b in m.badges %}
           <span class="chip notranslate" translate="no" title="{{ b.label }}">{{ b.label }}</span>
         {% endfor %}
+        {% if ana and ana.eu_crma_max_share_pct is not none %}
+          <span class="{{ 'badge-crit' if ana.eu_crma_over_65 else 'badge-ok' }}" title="{{ t.eu_crma_65 }}">
+            CRMA {{ ana.eu_crma_max_share_pct }}% ({{ ana.eu_crma_top_iso3 }})
+          </span>
+        {% endif %}
+        {% if ana and ana.us_feoc_exposed %}
+          <span class="badge-warn">⚠ {{ t.feoc_exposed }}</span>
+        {% endif %}
       </div>
       <p style="color:var(--text-secondary); margin:8px 0 0;">{{ m.description }}</p>
     </div>
-    <div style="display:flex; gap:10px; align-items:center;">
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
       {% if profile.available_years %}
       <form method="get" action="{{ prefix }}/mineral/{{ m.slug }}" style="display:flex; align-items:center; gap:6px;">
         <select name="year" onchange="this.form.submit()" aria-label="{{ t.year_col }}" style="height:40px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--border-strong); border-radius:8px; padding:0 10px; font-family:var(--font-mono);">
@@ -28,211 +38,430 @@
         </select>
       </form>
       {% endif %}
+      <button class="btn" id="openMineralCiteBtn" type="button">{{ t.citation }}</button>
       <a class="btn btn-primary" href="/api/export.xlsx?page=mineral&lang={{ lang }}&mineral={{ m.id }}{% if profile.selected_year %}&year={{ profile.selected_year }}{% endif %}">⬇ {{ t.download_xlsx }}</a>
     </div>
   </div>
 
-  <!-- HHI Supply Concentration Risk KPIs (DATA-06: 0-10,000 scale, DOJ/FTC thresholds) -->
-  <div class="kpi-grid">
-    <div class="kpi-card" title="HHI = Σ (share_i)² · <1000 {{ t.hhi_low }}, 1000–1800 {{ t.hhi_moderate }}, >1800 {{ t.hhi_high }}">
-      <div class="label-mono" style="color:var(--text-secondary)">{{ t.hhi_mining }} ({{ m.hhi_mining.year if m.hhi_mining else '' }})</div>
-      <div class="kpi-val" style="color:{{ 'var(--critical)' if m.hhi_mining and m.hhi_mining.level in ('critical','high') else 'var(--accent)' }}">
-        {{ (m.hhi_mining.score_10k ~ ' / 10 000') if m.hhi_mining else t.na }}
-      </div>
-      <div class="label-mono" style="font-size:11px; color:var(--text-muted);">
-        {{ t['hhi_' ~ m.hhi_mining.level] if m.hhi_mining else '' }}
-        {% if m.hhi_mining and m.hhi_mining.has_withheld %} · ⚠ W{% endif %}
-      </div>
-    </div>
-    <div class="kpi-card" title="HHI = Σ (share_i)² · <1000 {{ t.hhi_low }}, 1000–1800 {{ t.hhi_moderate }}, >1800 {{ t.hhi_high }}">
-      <div class="label-mono" style="color:var(--text-secondary)">{{ t.hhi_processing }} ({{ m.hhi_processing.year if m.hhi_processing else '' }})</div>
-      <div class="kpi-val" style="color:{{ 'var(--critical)' if m.hhi_processing and m.hhi_processing.level in ('critical','high') else 'var(--accent)' }}">
-        {{ (m.hhi_processing.score_10k ~ ' / 10 000') if m.hhi_processing else t.na }}
-      </div>
-      <div class="label-mono" style="font-size:11px; color:var(--text-muted);">
-        {{ t['hhi_' ~ m.hhi_processing.level] if m.hhi_processing else '' }}
-        {% if m.hhi_processing and m.hhi_processing.has_withheld %} · ⚠ W{% endif %}
-      </div>
-    </div>
-    <div class="kpi-card" title="Composite Supply Risk = 0.40·HHI(mining) + 0.45·HHI(proc) + restrictions + substitutability">
-      <div class="label-mono" style="color:var(--text-secondary)">{% if lang == 'ru' %}Индекс риска поставок{% elif lang == 'uz' %}Yetkazib beriş xavfi{% elif lang == 'uz-cyrl' %}Етказиб бериш хавфи{% else %}Supply Risk Index{% endif %}</div>
-      <div class="kpi-val" style="color:{{ 'var(--critical)' if m.composite_risk.level in ('critical','high') else 'var(--accent)' }}">
-        {{ m.composite_risk.score }} / 100
-      </div>
-      <div class="label-mono" style="font-size:11px; color:var(--text-muted);">
-        {{ t['hhi_' ~ m.composite_risk.level] }}
-      </div>
-    </div>
-    <div class="kpi-card">
-      <div class="label-mono" style="color:var(--text-secondary)">{{ t.view_cite }}</div>
-      <div style="margin-top:8px;">
-        <button class="btn" id="openMineralCiteBtn" type="button">{{ t.citation }} (APA / BibTeX)</button>
-      </div>
-    </div>
+  <!-- Research Workspace Navigation Tabs -->
+  <div class="tab-bar" role="tablist" aria-label="{{ m.name }}">
+    <button class="tab-btn active" role="tab" aria-selected="true" data-tab="tabOverview" type="button">{{ t.tab_overview }}</button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="tabPolicy" type="button">
+      {{ t.tab_policy }}{% if profile.restrictions %} <span class="mono" style="opacity:.8">({{ profile.restrictions | length }})</span>{% endif %}
+    </button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="tabTrade" type="button">
+      {{ t.tab_trade }}{% if profile.trade.flows %} <span class="mono" style="opacity:.8">({{ profile.trade.flows | length }})</span>{% endif %}
+    </button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="tabAssets" type="button">
+      {{ t.tab_assets }} <span class="mono" style="opacity:.8">({{ (profile.deposits | length) + (profile.facilities | length) }})</span>
+    </button>
   </div>
 
-  <!-- 4-stage Supply Chain -->
-  <div class="card">
-    <h2 style="margin-top:0; font-size:20px;">{{ t.supply_chain_4_stages }}</h2>
-    <div class="chain-grid">
-      {% for st_key, st_label in [('reserves', t.reserves), ('resources', t.resources), ('mining', t.mining), ('processing', t.processing)] %}
-      {% set st_data = profile.stages[st_key] %}
-      {% set valid_items = st_data['items'] | rejectattr('status', 'equalto', 'na') | list %}
-      <div class="chain-col">
-        <div class="label-mono" style="color:var(--accent); margin-bottom:8px;">{{ st_label }} · {{ st_data.year }}</div>
-        {% if st_data.withheld_top3_warning %}
-          <div style="font-size:11px; color:var(--warning); margin-bottom:8px;">⚠ {{ t.withheld_top3_warn }}</div>
-        {% endif %}
-        {% if st_key == 'resources' and not valid_items %}
-          <div style="color:var(--text-muted); font-size:12px;">
-            {% if lang == 'ru' %}USGS не публикует ресурсы по странам для этого минерала{% elif lang == 'uz' %}USGS bu mineral bo'yicha mamlakatlar kesimida resurslarni e'lon qilmaydi{% else %}USGS does not publish country-level resources for this mineral{% endif %}
-          </div>
-        {% else %}
-          {% for item in st_data['items'][:5] %}
-            <div style="display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px solid var(--border-subtle); font-size:13px;">
-              <a href="{{ prefix }}/country/{{ item.country_iso3 }}" style="color:var(--text-primary);">{{ item.country_name }}</a>
-              <span class="mono">
-                {% if item.status == 'withheld' %}
-                  <span class="status-withheld" title="{{ t.withheld_tooltip }}">{{ t.withheld_label }}</span>
-                {% elif item.status == 'na' %}
-                  <span class="status-na">{{ t.na }}</span>
-                {% else %}
-                  {{ ("%.1f"|format(item.share_pct)) if item.share_pct is not none else '—' }}%
-                {% endif %}
-              </span>
+  <!-- TAB 1: Overview & Supply Chain -->
+  <section id="tabOverview" class="tab-panel active">
+    <div class="kpi-grid">
+      <div class="kpi-card" title="HHI = Σ (share_i)² · <1000 {{ t.hhi_low }}, 1000–1800 {{ t.hhi_moderate }}, >1800 {{ t.hhi_high }}">
+        <div class="label-mono" style="color:var(--text-secondary)">{{ t.hhi_mining }} ({{ m.hhi_mining.year if m.hhi_mining else '' }})</div>
+        <div class="kpi-val" style="color:{{ 'var(--critical)' if m.hhi_mining and m.hhi_mining.level in ('critical','high') else 'var(--accent)' }}">
+          {{ (m.hhi_mining.score_10k ~ ' / 10 000') if m.hhi_mining else t.na }}
+        </div>
+        <div class="label-mono" style="font-size:11px; color:var(--text-muted);">
+          {{ t['hhi_' ~ m.hhi_mining.level] if m.hhi_mining else '' }}
+          {% if m.hhi_mining and m.hhi_mining.has_withheld %} · ⚠ W{% endif %}
+        </div>
+      </div>
+      <div class="kpi-card" title="HHI = Σ (share_i)² · <1000 {{ t.hhi_low }}, 1000–1800 {{ t.hhi_moderate }}, >1800 {{ t.hhi_high }}">
+        <div class="label-mono" style="color:var(--text-secondary)">{{ t.hhi_processing }} ({{ m.hhi_processing.year if m.hhi_processing else '' }})</div>
+        <div class="kpi-val" style="color:{{ 'var(--critical)' if m.hhi_processing and m.hhi_processing.level in ('critical','high') else 'var(--accent)' }}">
+          {{ (m.hhi_processing.score_10k ~ ' / 10 000') if m.hhi_processing else t.na }}
+        </div>
+        <div class="label-mono" style="font-size:11px; color:var(--text-muted);">
+          {{ t['hhi_' ~ m.hhi_processing.level] if m.hhi_processing else '' }}
+          {% if m.hhi_processing and m.hhi_processing.has_withheld %} · ⚠ W{% endif %}
+        </div>
+      </div>
+      <div class="kpi-card" title="Composite Supply Risk = 0.40·HHI(mining) + 0.45·HHI(proc) + restrictions + substitutability">
+        <div class="label-mono" style="color:var(--text-secondary)">{{ t.supply_risk_index }}</div>
+        <div class="kpi-val" style="color:{{ 'var(--critical)' if m.composite_risk.level in ('critical','high') else 'var(--accent)' }}">
+          {{ m.composite_risk.score }} / 100
+        </div>
+        <div class="label-mono" style="font-size:11px; color:var(--text-muted);">{{ t['hhi_' ~ m.composite_risk.level] }}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="label-mono" style="color:var(--text-secondary)">{{ t.oecd_restricted_share }}</div>
+        <div class="kpi-val" style="color:{{ 'var(--warning)' if profile.restricted_supply_pct > 25 else 'var(--text-primary)' }}">
+          {{ ("%.1f"|format(profile.restricted_supply_pct)) }}%
+        </div>
+        <div class="label-mono" style="font-size:11px; color:var(--text-muted);">{{ profile.restrictions | length }} OECD (2023–2025)</div>
+      </div>
+    </div>
+
+    <!-- 4-stage Supply Chain -->
+    <div class="card">
+      <h2 style="margin-top:0; font-size:20px;">{{ t.supply_chain_4_stages }}</h2>
+      <div class="chain-grid">
+        {% for st_key, st_label in [('reserves', t.reserves), ('resources', t.resources), ('mining', t.mining), ('processing', t.processing)] %}
+        {% set st_data = profile.stages[st_key] %}
+        {% set valid_items = st_data['items'] | rejectattr('status', 'equalto', 'na') | list %}
+        <div class="chain-col">
+          <div class="label-mono" style="color:var(--accent); margin-bottom:8px;">{{ st_label }} · {{ st_data.year }}</div>
+          {% if st_data.withheld_top3_warning %}
+            <div style="font-size:11px; color:var(--warning); margin-bottom:8px;">⚠ {{ t.withheld_top3_warn }}</div>
+          {% endif %}
+          {% if st_key == 'resources' and not valid_items %}
+            <div style="color:var(--text-muted); font-size:12px;">
+              {% if lang == 'ru' %}USGS не публикует ресурсы по странам для этого минерала{% elif lang == 'uz' %}USGS bu mineral böyiça mamlakatlar kesimida resurslarni eʼlon qilmaydi{% elif lang == 'uz-cyrl' %}USGS бу минерал бўйича мамлакатлар кесимида ресурсларни эълон қилмайди{% else %}USGS does not publish country-level resources for this mineral{% endif %}
             </div>
           {% else %}
-            <div style="color:var(--text-muted); font-size:12px;">{{ t.na }}</div>
-          {% endfor %}
-        {% endif %}
-        <div style="font-size:11px; color:var(--text-muted); margin-top:8px;">{{ t.source_label }}: {{ st_data.source }} ({{ st_data.unit }})</div>
+            {% for item in st_data['items'][:6] %}
+              <div style="display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px solid var(--border-subtle); font-size:13px;">
+                <a href="{{ prefix }}/country/{{ item.country_iso3 }}" style="color:var(--text-primary);">{{ item.country_name }}</a>
+                <span class="mono">
+                  {% if item.status == 'withheld' %}
+                    <span class="status-withheld" title="{{ t.withheld_tooltip }}">{{ t.withheld_label }}</span>
+                  {% elif item.status == 'na' %}
+                    <span class="status-na">{{ t.na }}</span>
+                  {% else %}
+                    {{ ("%.1f"|format(item.share_pct)) if item.share_pct is not none else '—' }}%
+                  {% endif %}
+                </span>
+              </div>
+            {% else %}
+              <div style="color:var(--text-muted); font-size:12px;">{{ t.na }}</div>
+            {% endfor %}
+          {% endif %}
+          <div style="font-size:11px; color:var(--text-muted); margin-top:8px;">{{ t.source_label }}: {{ st_data.source }} ({{ st_data.unit }})</div>
+        </div>
+        {% endfor %}
       </div>
-      {% endfor %}
     </div>
-  </div>
 
-  <!-- Charts + Historical Trend (2015-2025) -->
-  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:20px;">
-    <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h3 style="margin:0;">{{ t.mining }} (%)</h3>
-        <a class="btn btn-icon" href="/api/export.xlsx?page=mineral&lang={{ lang }}&mineral={{ m.id }}&stage=mining{% if profile.selected_year %}&year={{ profile.selected_year }}{% endif %}" title="{{ t.download_xlsx }}" aria-label="{{ t.download_xlsx }}">⬇</a>
-      </div>
-      {% if profile.stages.mining['items'] | rejectattr('status', 'equalto', 'na') | list %}
-        <div id="chartMining" role="img" aria-label="{{ m.name }} — {{ t.mining }} (%)" style="height:280px; margin-top:10px;"></div>
-      {% else %}
-        <div style="padding:32px 0; color:var(--text-muted); font-size:13px;">{{ t.na }} · <a href="{{ prefix }}/methodology">{{ t.methodology }}</a></div>
-      {% endif %}
-    </div>
-    <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h3 style="margin:0;">{{ t.processing }} (%)</h3>
-        <a class="btn btn-icon" href="/api/export.xlsx?page=mineral&lang={{ lang }}&mineral={{ m.id }}&stage=processing{% if profile.selected_year %}&year={{ profile.selected_year }}{% endif %}" title="{{ t.download_xlsx }}" aria-label="{{ t.download_xlsx }}">⬇</a>
-      </div>
-      {% if profile.stages.processing['items'] | rejectattr('status', 'equalto', 'na') | list %}
-        <div id="chartProcessing" role="img" aria-label="{{ m.name }} — {{ t.processing }} (%)" style="height:280px; margin-top:10px;"></div>
-      {% else %}
-        <div style="padding:32px 0; color:var(--text-muted); font-size:13px;">{{ t.na }} · <a href="{{ prefix }}/methodology">{{ t.methodology }}</a></div>
-      {% endif %}
-    </div>
-  </div>
-  {% if profile.prices %}
-  <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px;">
-      <h3 style="margin:0;">{{ t.price_5y }}</h3>
-      <div style="font-size:12px; color:var(--text-muted);">{{ profile.prices[0].unit }} · {{ t.source_label }}: {{ profile.prices[0].source }}</div>
-    </div>
-    <div id="chartPrices" role="img" aria-label="{{ m.name }} — {{ t.price_5y }}" style="height:260px; margin-top:8px;"></div>
-  </div>
-  {% endif %}
-
-  {% if profile.history %}
-  <div class="card">
-    <h3 style="margin-top:0;">{{ t.history_trend_title }} (2015–2025)</h3>
-    <div id="chartHistory" role="img" aria-label="{{ m.name }} — {{ t.history_trend_title }}" style="height:280px;"></div>
-  </div>
-  {% endif %}
-
-  <!-- Buyer Dependency Simulator with Parametric Disruption Slider (FEAT-08) -->
-  {% if profile.buyer_dependencies %}
-  <div class="card" style="border-left:3px solid var(--warning);">
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:10px;">
-      <div>
-        <h3 style="margin:0;">{{ t.dep_simulator_title }}</h3>
-        <div style="font-size:12px; color:var(--text-secondary);">{{ t.dep_simulator_desc }}</div>
-      </div>
-      <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
-        <label for="disruptPctSlider" style="font-size:12px; color:var(--text-secondary); display:flex; align-items:center; gap:6px;">
-          <span>−<strong id="disruptPctLabel" class="mono">100</strong>%</span>
-          <input id="disruptPctSlider" type="range" min="10" max="100" step="10" value="100" style="width:100px; accent-color:var(--warning);">
-        </label>
-        <label for="simExporterSelect" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0);">{{ t.exporter }}</label>
-        <select id="simExporterSelect" style="height:34px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--border-strong); border-radius:8px; padding:0 10px;"></select>
-      </div>
-    </div>
-    <div id="simResults" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:10px;"></div>
-  </div>
-  {% endif %}
-
-  <!-- Trade Table with Form Filter + Export/Import + USD/Tonnes -->
-  <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:12px;">
-      <div>
-        <h3 style="margin:0;">{{ t.trade }} (UN Comtrade){% if profile.trade.trade_year %} · {{ profile.trade.trade_year }}{% endif %}</h3>
-        {% if profile.trade.weight_completeness_pct is not none %}
-          <div style="font-size:12px; color:var(--text-secondary);" title="Records with non-null net weight / total records">{{ t.weight_completeness }}: {{ profile.trade.weight_completeness_pct }}%</div>
+    <!-- Mining & Processing Bar Charts -->
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:20px;">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h3 style="margin:0;">{{ t.mining }} (%)</h3>
+          <a class="btn btn-icon" href="/api/export.xlsx?page=mineral&lang={{ lang }}&mineral={{ m.id }}&stage=mining{% if profile.selected_year %}&year={{ profile.selected_year }}{% endif %}" title="{{ t.download_xlsx }}" aria-label="{{ t.download_xlsx }}">⬇</a>
+        </div>
+        {% if profile.stages.mining['items'] | rejectattr('status', 'equalto', 'na') | list %}
+          <div id="chartMining" role="img" aria-label="{{ m.name }} — {{ t.mining }} (%)" style="height:280px; margin-top:10px;"></div>
+        {% else %}
+          <div style="padding:32px 0; color:var(--text-muted); font-size:13px;">{{ t.na }} · <a href="{{ prefix }}/methodology">{{ t.methodology }}</a></div>
         {% endif %}
       </div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-        <div class="list-chips" id="formFilterChips">
-          <button class="chip active" data-form="all" type="button">{{ t.form_all }}</button>
-          <button class="chip" data-form="ore" type="button">{{ t.form_ore }}</button>
-          <button class="chip" data-form="concentrate" type="button">{{ t.form_concentrate }}</button>
-          <button class="chip" data-form="chemical" type="button">{{ t.form_chemical }}</button>
-          <button class="chip" data-form="metal" type="button">{{ t.form_metal }}</button>
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h3 style="margin:0;">{{ t.processing }} (%)</h3>
+          <a class="btn btn-icon" href="/api/export.xlsx?page=mineral&lang={{ lang }}&mineral={{ m.id }}&stage=processing{% if profile.selected_year %}&year={{ profile.selected_year }}{% endif %}" title="{{ t.download_xlsx }}" aria-label="{{ t.download_xlsx }}">⬇</a>
         </div>
-        <div class="pill-dock" style="height:34px;">
-          <button class="dock-seg active" id="tradeExpBtn" type="button" style="height:26px;">{{ t.export_view }}</button>
-          <button class="dock-seg" id="tradeImpBtn" type="button" style="height:26px;">{{ t.import_view }}</button>
-        </div>
-        <div class="pill-dock" style="height:34px;">
-          <button class="dock-seg active" id="tradeUsdBtn" type="button" style="height:26px;">{{ t.usd }}</button>
-          <button class="dock-seg" id="tradeTonBtn" type="button" style="height:26px;">{{ t.tonnes }}</button>
-        </div>
+        {% if profile.stages.processing['items'] | rejectattr('status', 'equalto', 'na') | list %}
+          <div id="chartProcessing" role="img" aria-label="{{ m.name }} — {{ t.processing }} (%)" style="height:280px; margin-top:10px;"></div>
+        {% else %}
+          <div style="padding:32px 0; color:var(--text-muted); font-size:13px;">{{ t.na }} · <a href="{{ prefix }}/methodology">{{ t.methodology }}</a></div>
+        {% endif %}
       </div>
     </div>
-    <div class="table-scroll">
-      <table class="data-table">
-        <thead>
-          <tr><th id="tradeColA">{{ t.exporter }}</th><th id="tradeColB">{{ t.importer }}</th><th>{{ t.year_col }}</th><th>{{ t.hs_code }}</th><th>{{ t.form }}</th><th id="tradeValCol">{{ t.value_usd }}</th></tr>
-        </thead>
-        <tbody id="tradeBody">
-          {% for f in profile.trade.flows %}
-          <tr data-form="{{ f.stage_form }}" data-usd="{{ f.value_usd or 0 }}" data-ton="{{ f.element_weight_t or f.net_weight_t or 0 }}" data-rep-html="<a href='{{ prefix }}/country/{{ f.reporter_iso3 }}'>{{ f.reporter_name }}</a>" data-par-html="<a href='{{ prefix }}/country/{{ f.partner_iso3 }}'>{{ f.partner_name }}</a>">
-            <td class="trade-col-a"><a href="{{ prefix }}/country/{{ f.reporter_iso3 }}">{{ f.reporter_name }}</a></td>
-            <td class="trade-col-b"><a href="{{ prefix }}/country/{{ f.partner_iso3 }}">{{ f.partner_name }}</a></td>
-            <td class="mono">{{ f.year }}</td>
-            <td class="mono notranslate" translate="no">{{ f.hs_code }}</td>
-            <td>{{ t['form_' ~ f.stage_form] or f.stage_form }}</td>
-            <td class="mono trade-cell" title="{{ '{:,.0f}'.format(f.value_usd or 0) }} USD · {{ f.source }}">{{ "{:,.0f}".format(f.value_usd or 0) }} USD</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+
+    {% if profile.prices %}
+    {% set p_last = profile.prices[-1] %}
+    {% set p_prev = profile.prices[-2] if profile.prices | length > 1 else None %}
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <h3 style="margin:0;">{{ t.price_5y }}</h3>
+          {% if p_prev and p_prev.value %}
+            {% set yoy = ((p_last.value - p_prev.value) / p_prev.value * 100.0) %}
+            <span class="mono {{ 'badge-ok' if yoy >= 0 else 'badge-crit' }}">{{ ("+.1f"|format(yoy)) if yoy >= 0 else ("%.1f"|format(yoy)) }}% YoY</span>
+          {% endif %}
+        </div>
+        <div style="font-size:12px; color:var(--text-muted);">{{ p_last.unit }} · {{ t.source_label }}: {{ p_last.source }}</div>
+      </div>
+      <div id="chartPrices" role="img" aria-label="{{ m.name }} — {{ t.price_5y }}" style="height:260px; margin-top:8px;"></div>
     </div>
-    {% if profile.trade.flows %}
-      <div style="font-size:11px; color:var(--text-muted); margin-top:8px;">{{ t.source_label }}: {{ profile.trade.flows[0].source }}</div>
     {% endif %}
-    <div id="tradeEmptyMsg" style="display:{{ 'block' if not profile.trade.flows else 'none' }}; padding:18px 0; color:var(--text-muted); font-size:13px;">
-      {% if not profile.trade.flows %}
-        {{ t.no_trade_year }}{% if profile.trade.available_years %}: {{ profile.trade.available_years | join(', ') }}{% endif %}
-      {% else %}
-        {{ t.no_trade_form }}
+
+    {% if profile.history %}
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <h3 style="margin:0;">{{ t.history_trend_title }} (2015–2025)</h3>
+        <div class="pill-dock" style="height:32px;">
+          <button class="dock-seg active" id="histShareBtn" type="button" style="height:24px; padding:0 10px;">%</button>
+          <button class="dock-seg" id="histTonnesBtn" type="button" style="height:24px; padding:0 10px;">{{ t.tonnes }}</button>
+        </div>
+      </div>
+      <div id="chartHistory" role="img" aria-label="{{ m.name }} — {{ t.history_trend_title }}" style="height:280px;"></div>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h3 style="margin-top:0;">{{ t.uses_and_risks }}</h3>
+      <p><strong>{{ t.uses_label }}:</strong> {{ m.uses }}</p>
+      <p style="margin-bottom:0;"><strong>{{ t.risks_label }}:</strong> {{ m.risk_note }}</p>
+    </div>
+  </section>
+
+  <!-- TAB 2: Circularity (EU RMIS), Policy & IEA Demand Forecasts -->
+  <section id="tabPolicy" class="tab-panel">
+    {% if ana %}
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="label-mono" style="color:var(--text-secondary)">{{ t.eol_rir_title }}</div>
+        <div class="kpi-val" style="color:var(--accent)">{{ (ana.eol_rir_pct ~ '%') if ana.eol_rir_pct is not none else t.na }}</div>
+        <div class="label-mono" style="font-size:11px; color:var(--text-muted);">EU RMIS / CRM 2023</div>
+      </div>
+      <div class="kpi-card">
+        <div class="label-mono" style="color:var(--text-secondary)">{{ t.companionality_title }}</div>
+        <div class="kpi-val">{{ (ana.companionality_pct ~ '%') if ana.companionality_pct is not none else t.na }}</div>
+        <div class="label-mono" style="font-size:11px; color:var(--text-muted);">{{ ana.dissipation_note[:70] if ana.dissipation_note else '' }}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="label-mono" style="color:var(--text-secondary)">{{ t.substitutability_title }}</div>
+        <div class="kpi-val" style="font-size:20px;">{{ t['sub_' ~ ana.substitutability] if ana.substitutability in ('low','moderate','high') else (ana.substitutability or t.na) }}</div>
+        <div class="label-mono" style="font-size:11px; color:var(--text-muted);">EU CRMA</div>
+      </div>
+      <div class="kpi-card" style="border-left:3px solid {{ 'var(--critical)' if ana.eu_crma_over_65 else 'var(--accent)' }}">
+        <div class="label-mono" style="color:var(--text-secondary)">{{ t.eu_crma_65 }}</div>
+        <div class="kpi-val" style="color:{{ 'var(--critical)' if ana.eu_crma_over_65 else 'var(--accent)' }}">
+          {{ (ana.eu_crma_max_share_pct ~ '%') if ana.eu_crma_max_share_pct is not none else t.na }}
+        </div>
+        <div class="label-mono" style="font-size:11px; color:var(--text-muted);">
+          {{ ana.eu_crma_top_name or '' }} · {{ t.eu_crma_exceeded if ana.eu_crma_over_65 else t.eu_crma_within }}
+        </div>
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:20px;">
+      {% if ana.iea_scenarios %}
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <h3 style="margin:0;">{{ t.iea_scenarios_title }}</h3>
+          {% if ana.demand_growth_2040 %}
+            <span class="badge-ok mono">2040: ×{{ ana.demand_growth_2040 }}</span>
+          {% endif %}
+        </div>
+        <div id="chartIeaScenarios" style="height:260px;"></div>
+      </div>
+      {% endif %}
+      {% if ana.end_uses %}
+      <div class="card">
+        <h3 style="margin-top:0;">{{ t.end_uses_title }}</h3>
+        <div id="chartEndUses" style="height:260px;"></div>
+      </div>
       {% endif %}
     </div>
-  </div>
+    {% endif %}
 
-  <!-- Citation Modal (BUG-11) -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <h3 style="margin:0;">{{ t.oecd_restrictions_title }}</h3>
+        <span class="mono" style="font-size:12px; color:var(--text-secondary);">{{ t.oecd_restricted_share }}: <strong>{{ ("%.1f"|format(profile.restricted_supply_pct)) }}%</strong></span>
+      </div>
+      {% if profile.restrictions %}
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr><th>{{ t.countries_dir }}</th><th>{{ t.stage_col }} / {{ t.form }}</th><th>{{ t.hs_code }}</th><th>{{ t.year_col }}</th><th>{{ t.data_label }}</th></tr>
+          </thead>
+          <tbody>
+            {% for r in profile.restrictions %}
+            <tr>
+              <td><a href="{{ prefix }}/country/{{ r.country_iso3 }}">{{ r.country_name }} ({{ r.country_iso3 }})</a></td>
+              <td class="label-mono">{{ r.type }}</td>
+              <td class="mono notranslate" translate="no">{{ r.hs_code or '—' }}</td>
+              <td class="mono">{{ r.year or r.start_date }}</td>
+              <td style="font-size:12px; color:var(--text-secondary);">
+                {{ r.rate_note or r.description_en }}
+                {% if r.legislation %}<div style="font-size:11px; color:var(--text-muted);">{{ r.legislation }}</div>{% endif %}
+                {% if r.source_url %}<a href="{{ r.source_url }}" target="_blank" rel="noopener" style="font-size:11px;">↗ OECD / Law</a>{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <p style="color:var(--text-muted); font-size:13px; margin:0;">{{ t.na }}</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- TAB 3: Trade Matrix, Buyer Simulator & Tariffs -->
+  <section id="tabTrade" class="tab-panel">
+    {% if profile.trade.matrix and profile.trade.matrix.exporters %}
+    <div class="card">
+      <h3 style="margin-top:0;">{{ t.trade_matrix_title }} ({{ profile.trade.trade_year }})</h3>
+      <div id="chartTradeHeatmap" style="height:300px;"></div>
+    </div>
+    {% endif %}
+
+    {% if profile.buyer_dependencies %}
+    <div class="card" style="border-left:3px solid var(--warning);">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:10px;">
+        <div>
+          <h3 style="margin:0;">{{ t.dep_simulator_title }}</h3>
+          <div style="font-size:12px; color:var(--text-secondary);">{{ t.dep_simulator_desc }}</div>
+        </div>
+        <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+          <label for="disruptPctSlider" style="font-size:12px; color:var(--text-secondary); display:flex; align-items:center; gap:6px;">
+            <span>{{ t.disruption_slider }} −<strong id="disruptPctLabel" class="mono">100</strong>%</span>
+            <input id="disruptPctSlider" type="range" min="10" max="100" step="10" value="100" style="width:100px; accent-color:var(--warning);">
+          </label>
+          <label for="simExporterSelect" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0);">{{ t.exporter }}</label>
+          <select id="simExporterSelect" style="height:34px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--border-strong); border-radius:8px; padding:0 10px;"></select>
+        </div>
+      </div>
+      <div id="simResults" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:10px;"></div>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:12px;">
+        <div>
+          <h3 style="margin:0;">{{ t.trade }} (UN Comtrade / CEPII BACI){% if profile.trade.trade_year %} · {{ profile.trade.trade_year }}{% endif %}</h3>
+          {% if profile.trade.weight_completeness_pct is not none %}
+            <div style="font-size:12px; color:var(--text-secondary);">{{ t.weight_completeness }}: {{ profile.trade.weight_completeness_pct }}%</div>
+          {% endif %}
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <div class="list-chips" id="formFilterChips">
+            <button class="chip active" data-form="all" type="button">{{ t.form_all }}</button>
+            <button class="chip" data-form="ore" type="button">{{ t.form_ore }}</button>
+            <button class="chip" data-form="concentrate" type="button">{{ t.form_concentrate }}</button>
+            <button class="chip" data-form="chemical" type="button">{{ t.form_chemical }}</button>
+            <button class="chip" data-form="metal" type="button">{{ t.form_metal }}</button>
+          </div>
+          <div class="pill-dock" style="height:34px;">
+            <button class="dock-seg active" id="tradeExpBtn" type="button" style="height:26px;">{{ t.export_view }}</button>
+            <button class="dock-seg" id="tradeImpBtn" type="button" style="height:26px;">{{ t.mirror_import_view }}</button>
+          </div>
+          <div class="pill-dock" style="height:34px;">
+            <button class="dock-seg active" id="tradeUsdBtn" type="button" style="height:26px;">{{ t.usd }}</button>
+            <button class="dock-seg" id="tradeTonBtn" type="button" style="height:26px;">{{ t.tonnes }}</button>
+          </div>
+          <a class="btn" style="height:34px; font-size:12px;" href="/api/v1/mineral/{{ m.slug }}/trade.csv{% if profile.trade.trade_year %}?year={{ profile.trade.trade_year }}{% endif %}">⬇ {{ t.download_csv }}</a>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr><th id="tradeColA">{{ t.exporter }}</th><th id="tradeColB">{{ t.importer }}</th><th>{{ t.year_col }}</th><th>{{ t.hs_code }}</th><th>{{ t.form }}</th><th id="tradeValCol">{{ t.value_usd }}</th></tr>
+          </thead>
+          <tbody id="tradeBody">
+            {% for f in profile.trade.flows %}
+            <tr data-dir="export" data-form="{{ f.stage_form }}" data-usd="{{ f.value_usd or 0 }}" data-ton="{{ f.element_weight_t or f.net_weight_t or 0 }}">
+              <td><a href="{{ prefix }}/country/{{ f.reporter_iso3 }}">{{ f.reporter_name }}</a></td>
+              <td><a href="{{ prefix }}/country/{{ f.partner_iso3 }}">{{ f.partner_name }}</a></td>
+              <td class="mono">{{ f.year }}</td>
+              <td class="mono notranslate" translate="no">{{ f.hs_code }}</td>
+              <td>{{ t['form_' ~ f.stage_form] or f.stage_form }}</td>
+              <td class="mono trade-cell">{{ "{:,.0f}".format(f.value_usd or 0) }} USD</td>
+            </tr>
+            {% endfor %}
+            {% for f in profile.trade.flows_import %}
+            <tr data-dir="import" style="display:none;" data-form="{{ f.stage_form }}" data-usd="{{ f.value_usd or 0 }}" data-ton="{{ f.element_weight_t or f.net_weight_t or 0 }}">
+              <td><a href="{{ prefix }}/country/{{ f.partner_iso3 }}">{{ f.partner_name }}</a></td>
+              <td><a href="{{ prefix }}/country/{{ f.reporter_iso3 }}">{{ f.reporter_name }}</a></td>
+              <td class="mono">{{ f.year }}</td>
+              <td class="mono notranslate" translate="no">{{ f.hs_code }}</td>
+              <td>{{ t['form_' ~ f.stage_form] or f.stage_form }}</td>
+              <td class="mono trade-cell">{{ "{:,.0f}".format(f.value_usd or 0) }} USD</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if profile.trade.flows %}
+        <div id="tradeSrcFooter" style="font-size:11px; color:var(--text-muted); margin-top:8px;">{{ t.source_label }}: {{ profile.trade.flows[0].source }}</div>
+      {% endif %}
+      <div id="tradeEmptyMsg" style="display:{{ 'block' if not profile.trade.flows else 'none' }}; padding:18px 0; color:var(--text-muted); font-size:13px;">
+        {% if not profile.trade.flows %}
+          {{ t.no_trade_year }}{% if profile.trade.available_years %}: {{ profile.trade.available_years | join(', ') }}{% endif %}
+        {% else %}
+          {{ t.no_trade_form }}
+        {% endif %}
+      </div>
+    </div>
+
+    {% if profile.hs_codes %}
+    <div class="card">
+      <h3 style="margin-top:0;">{{ t.hs_tariffs_title }}</h3>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>{{ t.hs_code }}</th><th>{{ t.form }}</th><th>Tier</th><th>MFN %</th><th>Confidence / Caveat</th></tr></thead>
+          <tbody>
+            {% for h in profile.hs_codes %}
+            <tr>
+              <td class="mono notranslate" translate="no">{{ h.hs_code }}</td>
+              <td>{{ t['form_' ~ h.stage_form] or h.stage_form }}</td>
+              <td class="label-mono">{{ h.tier or '—' }}</td>
+              <td class="mono">{{ ("%.1f"|format(h.mfn_tariff_pct)) ~ '%' if h.mfn_tariff_pct is not none else '—' }}</td>
+              <td style="font-size:12px; color:var(--text-secondary);">
+                <span class="badge-{{ 'ok' if h.confidence == 'exact' else 'warn' }}" style="margin-right:6px;">{{ h.confidence or 'exact' }}</span>
+                {{ h.caveat or h.description_en or '—' }}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+  </section>
+
+  <!-- TAB 4: Mines, Refineries & Provenance -->
+  <section id="tabAssets" class="tab-panel">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:20px;">
+      <div class="card">
+        <h3 style="margin-top:0;">{{ t.deposits_mines }}</h3>
+        {% if profile.deposits %}
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>{{ t.mineral_col }} / {{ t.deposits_mines }}</th><th>{{ t.countries_dir }}</th><th>{{ t.stage_col }}</th></tr></thead>
+            <tbody>
+              {% for d in profile.deposits %}
+              <tr>
+                <td><strong>{{ d.name }}</strong></td>
+                <td><a href="{{ prefix }}/country/{{ d.country_iso3 }}">{{ d.country_iso3 }}</a></td>
+                <td class="label-mono">{{ d.status or '—' }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}<p style="color:var(--text-muted);">{{ t.na }}</p>{% endif %}
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">{{ t.refineries_restrictions }}</h3>
+        {% if profile.facilities %}
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>{{ t.processing }}</th><th>{{ t.countries_dir }}</th><th>{{ t.capacity_label }}</th></tr></thead>
+            <tbody>
+              {% for f in profile.facilities %}
+              <tr>
+                <td><strong>{{ f.name }}</strong></td>
+                <td><a href="{{ prefix }}/country/{{ f.country_iso3 }}">{{ f.country_iso3 }}</a></td>
+                <td class="mono">{{ f.capacity or t.capacity_undisclosed }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}<p style="color:var(--text-muted);">{{ t.na }}</p>{% endif %}
+      </div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0;">{{ t.official_sources }}</h3>
+      <ul style="margin:0; padding-left:18px; color:var(--text-secondary); line-height:1.8;">
+        <li>USGS Mineral Commodity Summaries 2025 (DOI: 10.5066/P13XCP3R)</li>
+        <li>UN Comtrade / CEPII BACI HS17 V202601 (CC BY 4.0)</li>
+        <li>OECD Inventory of Export Restrictions on Critical Raw Materials (SDMX v3.0, 2023–2025)</li>
+        <li>EU CRM 2023 / RMIS (DOI: 10.2873/725585) &amp; IEA Critical Minerals Outlook</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Citation Modal -->
   <div class="modal-backdrop" id="citeModal" role="dialog" aria-modal="true" aria-label="{{ t.citation }}">
     <div class="modal-card" style="padding:20px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
@@ -253,12 +482,6 @@
       </div>
     </div>
   </div>
-
-  <div class="card">
-    <h3 style="margin-top:0;">{{ t.uses_and_risks }}</h3>
-    <p><strong>{{ t.uses_label }}:</strong> {{ m.uses }}</p>
-    <p><strong>{{ t.risks_label }}:</strong> {{ m.risk_note }}</p>
-  </div>
 </main>
 {% endblock %}
 
@@ -269,14 +492,55 @@
   const prices = {{ profile.prices | tojson }};
   const historyData = {{ profile.history | tojson }};
   const buyerDeps = {{ profile.buyer_dependencies | tojson }};
+  const tradeMatrix = {{ (profile.trade.matrix or {}) | tojson }};
+  const anaData = {{ (profile.analytics or {}) | tojson }};
 
   document.addEventListener("DOMContentLoaded", () => {
     window.renderBarChart("chartMining", miningItems, "%", "#2DD4BF");
     window.renderBarChart("chartProcessing", procItems, "%", "#A78BFA");
     window.renderPriceChart("chartPrices", prices);
-    if (historyData.length) window.renderHistoryChart("chartHistory", historyData);
+    let histMode = "share";
+    if (historyData.length) window.renderHistoryChart("chartHistory", historyData, histMode);
 
-    // Citation Modal (BUG-11)
+    document.getElementById("histShareBtn")?.addEventListener("click", (e) => {
+      histMode = "share";
+      e.target.classList.add("active");
+      document.getElementById("histTonnesBtn")?.classList.remove("active");
+      window.renderHistoryChart("chartHistory", historyData, "share");
+    });
+    document.getElementById("histTonnesBtn")?.addEventListener("click", (e) => {
+      histMode = "tonnes";
+      e.target.classList.add("active");
+      document.getElementById("histShareBtn")?.classList.remove("active");
+      window.renderHistoryChart("chartHistory", historyData, "tonnes");
+    });
+
+    // Tab switching + lazy chart rendering inside newly shown tabs
+    const initializedTabs = { tabOverview: true };
+    document.querySelectorAll(".tab-bar .tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const targetId = btn.dataset.tab;
+        document.querySelectorAll(".tab-bar .tab-btn").forEach((b) => {
+          b.classList.toggle("active", b === btn);
+          b.setAttribute("aria-selected", b === btn ? "true" : "false");
+        });
+        document.querySelectorAll(".tab-panel").forEach((p) => {
+          p.classList.toggle("active", p.id === targetId);
+        });
+        if (!initializedTabs[targetId]) {
+          initializedTabs[targetId] = true;
+          if (targetId === "tabPolicy") {
+            if (anaData.iea_scenarios) window.renderIEAScenariosChart("chartIeaScenarios", anaData.iea_scenarios);
+            if (anaData.end_uses) window.renderEndUsesChart("chartEndUses", anaData.end_uses);
+          } else if (targetId === "tabTrade") {
+            if (tradeMatrix.exporters?.length) window.renderTradeHeatmap("chartTradeHeatmap", tradeMatrix);
+          }
+        }
+        window.dispatchEvent(new Event("resize"));
+      });
+    });
+
+    // Citation Modal
     const citeModal = document.getElementById("citeModal");
     const apaText = `CMI — Critical Minerals Intelligence. (2026). {{ profile.mineral.name }} ({{ profile.mineral.symbol }}): Supply Chain Profile, {{ profile.selected_year or 2025 }} [Dataset, v{{ data_version or '2026.12' }}]. ${window.location.href}`;
     const bibText = `@dataset{cmi_{{ profile.mineral.id }}_{{ profile.selected_year or 2025 }},\n  author = {CMI — Critical Minerals Intelligence},\n  title = { {{ profile.mineral.name }} ({{ profile.mineral.symbol }}) Supply Chain Profile },\n  year = {2026},\n  version = { {{ data_version or '2026.12' }} },\n  url = {${window.location.href}}\n}`;
@@ -295,7 +559,7 @@
       window.showToast(window.KVM_I18N.link_copied || "Copied");
     });
 
-    // Buyer dependency simulator with parametric disruption slider (BUG-02 & FEAT-08)
+    // Parametric Buyer Dependency Simulator
     const simSelect = document.getElementById("simExporterSelect");
     const simBox = document.getElementById("simResults");
     const disruptSlider = document.getElementById("disruptPctSlider");
@@ -316,8 +580,7 @@
             <div class="kpi-val" style="font-size:20px;">${window.formatNum(effDep, 1)}%</div>
             <div style="font-size:12px; color:var(--text-secondary);">{{ t.import_share_from }} ${d.exporter_name}</div>
             <div style="font-size:11px; color:var(--text-muted); margin-top:4px;">${d.year || ""} · ${d.unit} · HS ${(d.hs_codes || []).join(", ")}</div>
-          </div>
-        `;
+          </div>`;
         }).join("");
       }
       simSelect.addEventListener("change", renderSim);
@@ -325,7 +588,7 @@
       renderSim();
     }
 
-    // Trade filters (Form + Export/Import direction swap + USD/Tonnes + BUG-09/BUG-10)
+    // Trade filters: Export vs Mirror Import BACI rows + Form + USD/Tonnes
     let activeForm = "all";
     let tradeUnit = "usd";
     let tradeFlowView = "export";
@@ -350,15 +613,11 @@
       }
       let visibleCount = 0;
       document.querySelectorAll("#tradeBody tr").forEach((tr) => {
+        const okDir = tr.dataset.dir === tradeFlowView;
         const okForm = activeForm === "all" || tr.dataset.form === activeForm;
-        tr.style.display = okForm ? "" : "none";
-        if (okForm) visibleCount += 1;
-        const cA = tr.querySelector(".trade-col-a");
-        const cB = tr.querySelector(".trade-col-b");
-        if (cA && cB && tr.dataset.repHtml && tr.dataset.parHtml) {
-          cA.innerHTML = tradeFlowView === "export" ? tr.dataset.repHtml : tr.dataset.parHtml;
-          cB.innerHTML = tradeFlowView === "export" ? tr.dataset.parHtml : tr.dataset.repHtml;
-        }
+        const show = okDir && okForm;
+        tr.style.display = show ? "" : "none";
+        if (show) visibleCount += 1;
         const val = parseFloat(tradeUnit === "usd" ? tr.dataset.usd : tr.dataset.ton);
         const cell = tr.querySelector(".trade-cell");
         if (cell) {

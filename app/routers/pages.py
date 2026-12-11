@@ -16,6 +16,8 @@ from app.i18n import db_lang, get_translations, tr_text
 from app.services.stats import (
     NON_ISO_TERRITORIES,
     compare_countries,
+    compare_minerals,
+    compare_multi,
     get_country_profile,
     get_mineral_profile,
     get_region_profile,
@@ -102,6 +104,10 @@ def _register_lang_routes(lang: str, prefix: str):
         request: Request,
         a: str = "CHN",
         b: str = "COD",
+        isos: str = "",
+        tab: str = "countries",
+        m1: str = "lithium",
+        m2: str = "cobalt",
         mineral: str = "all",
         year: int = 0,
         lists: str = "",
@@ -111,8 +117,16 @@ def _register_lang_routes(lang: str, prefix: str):
         b_up = b.upper()
         if a_up == b_up:
             b_up = "AUS" if a_up == "COD" else "COD"
+        iso_list = [x.strip().upper() for x in isos.split(",") if x.strip()] if isos else [a_up, b_up]
+        if len(iso_list) < 2:
+            iso_list = [a_up, b_up]
+        iso_list = list(dict.fromkeys(iso_list))[:5]
+        if len(iso_list) < 2:
+            iso_list = ["CHN", "COD"]
         yr = year if year > 0 else None
-        data = compare_countries(a_up, b_up, mineral_id=mineral, year=yr, lists=lists, mode=mode, lang=lang)
+        data = compare_countries(iso_list[0], iso_list[1], mineral_id=mineral, year=yr, lists=lists, mode=mode, lang=lang)
+        multi_data = compare_multi(iso_list, mineral_id=mineral, year=yr, lists=lists, mode=mode, lang=lang)
+        mineral_cmp = compare_minerals(m1, m2, lang=lang) if tab == "minerals" else compare_minerals(m1, m2, lang=lang)
         with db_session() as conn:
             col = f"name_{db_lang(lang)}"
             non_iso_ph = ",".join("?" for _ in NON_ISO_TERRITORIES)
@@ -124,15 +138,21 @@ def _register_lang_routes(lang: str, prefix: str):
                 ).fetchall()
             ]
         minerals = list_minerals(lang=lang, lists=lists, mode=mode)
-        ca_name = data.get("country_a", {}).get("name", a_up)
-        cb_name = data.get("country_b", {}).get("name", b_up)
+        names_title = " vs ".join(c["name"] for c in multi_data.get("countries", [])[:3])
         cmp_word = get_translations(lang)["compare"]
-        ctx = _ctx(request, lang, "/compare", f"{cmp_word}: {ca_name} vs {cb_name} — CMI", f"{cmp_word}: {ca_name} vs {cb_name}")
+        ctx = _ctx(request, lang, "/compare", f"{cmp_word}: {names_title} — CMI", f"{cmp_word}: {names_title}")
         ctx["compare_data"] = data
+        ctx["multi_data"] = multi_data
+        ctx["mineral_cmp"] = mineral_cmp
+        ctx["isos"] = iso_list
+        ctx["isos_str"] = ",".join(iso_list)
+        ctx["active_tab"] = "minerals" if tab == "minerals" else "countries"
+        ctx["m1"] = m1
+        ctx["m2"] = m2
         ctx["countries"] = countries
         ctx["minerals"] = minerals
-        ctx["a"] = a_up
-        ctx["b"] = b_up
+        ctx["a"] = iso_list[0]
+        ctx["b"] = iso_list[1]
         ctx["mineral"] = mineral
         ctx["year"] = year
         ctx["lists"] = lists

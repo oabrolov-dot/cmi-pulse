@@ -15,6 +15,8 @@ from app.services.export_xlsx import generate_xlsx
 from app.services.search import hybrid_search
 from app.services.stats import (
     compare_countries,
+    compare_minerals,
+    compare_multi,
     get_choropleth_stats,
     get_country_profile,
     get_mineral_profile,
@@ -122,15 +124,16 @@ def api_trade(
 ):
     _check_rate_limit(_api_hits, request.client.host if request.client else "local", API_RATE_LIMIT_PER_MIN, 60)
     with db_session() as conn:
+        flow_dir = "import" if flow == "import" else "export"
         sql = """
             SELECT t.*, c1.lat AS rep_lat, c1.lon AS rep_lon, c1.name_en AS rep_en, c1.name_ru AS rep_ru, c1.name_uz AS rep_uz,
                    c2.lat AS par_lat, c2.lon AS par_lon, c2.name_en AS par_en, c2.name_ru AS par_ru, c2.name_uz AS par_uz
             FROM trade_flows t
             JOIN countries c1 ON c1.iso3 = t.reporter_iso3
             JOIN countries c2 ON c2.iso3 = t.partner_iso3
-            WHERE t.mineral_id = ? AND t.year = ?
+            WHERE t.mineral_id = ? AND t.year = ? AND t.flow = ?
         """
-        params: list = [mineral, year]
+        params: list = [mineral, year, flow_dir]
         if stage_form and stage_form != "all":
             sql += " AND t.stage_form = ?"
             params.append(stage_form)
@@ -190,6 +193,73 @@ def api_compare(
 ):
     _check_rate_limit(_api_hits, request.client.host if request.client else "local", API_RATE_LIMIT_PER_MIN, 60)
     return compare_countries(a, b, mineral_id=mineral, year=year, lists=lists, mode=mode, lang=lang)
+
+
+@router.get("/compare-multi")
+def api_compare_multi(
+    request: Request,
+    isos: str = "CHN,COD,AUS",
+    mineral: str = "all",
+    year: Optional[int] = None,
+    lists: str = "",
+    mode: str = "any",
+    lang: str = "ru",
+):
+    _check_rate_limit(_api_hits, request.client.host if request.client else "local", API_RATE_LIMIT_PER_MIN, 60)
+    iso_list = [x.strip().upper() for x in isos.split(",") if x.strip()]
+    return compare_multi(iso_list, mineral_id=mineral, year=year, lists=lists, mode=mode, lang=lang)
+
+
+@router.get("/compare-minerals")
+def api_compare_minerals(
+    request: Request,
+    m1: str = "lithium",
+    m2: str = "cobalt",
+    lang: str = "ru",
+):
+    _check_rate_limit(_api_hits, request.client.host if request.client else "local", API_RATE_LIMIT_PER_MIN, 60)
+    return compare_minerals(m1, m2, lang=lang)
+
+
+@router.get("/v1/mineral/{slug}/trade.csv")
+def api_mineral_trade_csv(request: Request, slug: str, year: Optional[int] = None, flow: str = "export"):
+    import csv
+    import io
+    from fastapi.responses import Response
+
+    _check_rate_limit(_api_hits, request.client.host if request.client else "local", API_RATE_LIMIT_PER_MIN, 60)
+    flow_dir = "import" if flow == "import" else "export"
+    with db_session() as conn:
+        m = conn.execute("SELECT id, slug FROM minerals WHERE slug = ? OR id = ?", (slug, slug)).fetchone()
+        if not m:
+            raise HTTPException(status_code=404, detail="Mineral not found")
+        mid = m["id"]
+        sql = """
+            SELECT t.year, t.flow, t.reporter_iso3, c1.name_en AS reporter_en,
+                   t.partner_iso3, c2.name_en AS partner_en, t.hs_code, t.stage_form,
+                   t.value_usd, t.net_weight_t, t.source
+            FROM trade_flows t
+            JOIN countries c1 ON c1.iso3 = t.reporter_iso3
+            JOIN countries c2 ON c2.iso3 = t.partner_iso3
+            WHERE t.mineral_id = ? AND t.flow = ?
+        """
+        params: list = [mid, flow_dir]
+        if year:
+            sql += " AND t.year = ?"
+            params.append(year)
+        sql += " ORDER BY t.year DESC, t.value_usd DESC"
+        rows = conn.execute(sql, params).fetchall()
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["mineral_id", "year", "flow", "exporter_iso3", "exporter", "importer_iso3", "importer", "hs_code", "stage_form", "value_usd", "net_weight_t", "source"])
+    for r in rows:
+        writer.writerow([mid, r["year"], r["flow"], r["reporter_iso3"], r["reporter_en"], r["partner_iso3"], r["partner_en"], r["hs_code"], r["stage_form"], r["value_usd"], r["net_weight_t"], r["source"]])
+    return Response(
+        buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="cmi_{m["slug"]}_trade_{year or "all"}.csv"'},
+    )
 
 
 @router.get("/search")

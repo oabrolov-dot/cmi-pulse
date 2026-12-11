@@ -140,3 +140,56 @@ def test_tech_headers_local_vendors_and_ru_i18n_audit():
         assert "{{" not in r.text
         for bad in forbidden_en_in_ru:
             assert bad not in r.text, f"Found untranslated '{bad}' on {path}"
+
+
+def test_real_open_datasets_and_peer_analytics():
+    with db_session() as conn:
+        demo_cnt = conn.execute("SELECT COUNT(*) FROM trade_flows WHERE source LIKE '%demo%'").fetchone()[0]
+        baci_cnt = conn.execute("SELECT COUNT(*) FROM trade_flows WHERE source LIKE '%CEPII BACI%'").fetchone()[0]
+        oecd_cnt = conn.execute("SELECT COUNT(*) FROM restrictions WHERE source LIKE '%OECD%'").fetchone()[0]
+        ana_cnt = conn.execute("SELECT COUNT(*) FROM mineral_analytics").fetchone()[0]
+        assert demo_cnt == 0
+        assert baci_cnt > 5000
+        assert oecd_cnt > 200
+        assert ana_cnt >= 28
+
+    # Export vs Mirror Import split + Matrix + Analytics on cobalt & lithium
+    prof = get_mineral_profile("lithium", lang="ru")
+    assert prof["analytics"] is not None
+    assert prof["analytics"]["eol_rir_pct"] is not None
+    assert prof["analytics"]["iea_scenarios"].get("APS_2040") is not None
+    assert prof["trade"]["matrix"]["exporters"]
+    assert all(f["flow"] == "export" for f in prof["trade"]["flows"])
+    assert all(f["flow"] == "import" for f in prof["trade"]["flows_import"])
+
+    # API Trade direction split + CSV endpoint
+    r_exp = client.get("/api/trade?mineral=co&year=2025&flow=export")
+    r_imp = client.get("/api/trade?mineral=co&year=2025&flow=import")
+    assert r_exp.status_code == 200 and r_imp.status_code == 200
+    assert all(x["flow_view"] == "export" for x in r_exp.json()["flows"])
+    assert all(x["flow_view"] == "import" for x in r_imp.json()["flows"])
+
+    r_csv = client.get("/api/v1/mineral/cobalt/trade.csv?year=2025")
+    assert r_csv.status_code == 200
+    assert "text/csv" in r_csv.headers["content-type"]
+    assert "exporter_iso3" in r_csv.text
+
+    # 3-5 country multi-compare + mineral-vs-mineral compare
+    r_mc = client.get("/api/compare-multi?isos=CHN,COD,AUS,UZB&lang=ru")
+    assert r_mc.status_code == 200
+    assert [c["iso3"] for c in r_mc.json()["countries"]] == ["CHN", "COD", "AUS", "UZB"]
+
+    r_mc_html = client.get("/ru/compare?isos=CHN,COD,AUS,UZB")
+    assert r_mc_html.status_code == 200
+    for iso in ("CHN", "COD", "AUS", "UZB"):
+        assert iso in r_mc_html.text
+
+    r_min_cmp = client.get("/api/compare-minerals?m1=lithium&m2=cobalt&lang=ru")
+    assert r_min_cmp.status_code == 200
+    assert r_min_cmp.json()["a"]["id"] == "li"
+    assert r_min_cmp.json()["b"]["id"] == "co"
+
+    r_min_html = client.get("/ru/compare?tab=minerals&m1=lithium&m2=cobalt")
+    assert r_min_html.status_code == 200
+    assert "Литий" in r_min_html.text and "Кобальт" in r_min_html.text
+

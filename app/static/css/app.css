@@ -847,6 +847,81 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   will-change: transform, opacity;
 }
 
+/* Research Workspace Tabs & Policy Badges */
+.tab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 10px;
+}
+.tab-btn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.16s var(--ease);
+}
+.tab-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+.tab-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.tab-panel {
+  display: none;
+}
+.tab-panel.active {
+  display: block;
+}
+.badge-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--r-chip);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  background: rgba(245, 165, 36, 0.14);
+  color: var(--warning);
+  border: 1px solid rgba(245, 165, 36, 0.35);
+}
+.badge-crit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--r-chip);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  background: rgba(239, 68, 68, 0.14);
+  color: var(--critical);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+}
+.badge-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--r-chip);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  background: rgba(45, 212, 191, 0.12);
+  color: var(--accent);
+  border: 1px solid rgba(45, 212, 191, 0.35);
+}
+
 /* Mobile responsive (<768px) */
 @media (max-width: 767px) {
   .hide-mobile { display: none !important; }

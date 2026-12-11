@@ -86,12 +86,36 @@ CREATE TABLE IF NOT EXISTS critical_list_item (
     PRIMARY KEY (list_id, mineral_id)
 );
 
+-- Расширенная аналитика минералов: EU RMIS (EOL-RIR, заменимость, 65%), IEA 2030/2040, FEOC
+CREATE TABLE IF NOT EXISTS mineral_analytics (
+    mineral_id TEXT PRIMARY KEY REFERENCES minerals(id) ON DELETE CASCADE,
+    eol_rir_pct REAL,
+    companionality_pct REAL,
+    substitutability TEXT DEFAULT '',
+    dissipation_note TEXT DEFAULT '',
+    eu_crma_stage TEXT DEFAULT '',
+    eu_crma_top_iso3 TEXT DEFAULT '',
+    eu_crma_max_share_pct REAL,
+    clean_energy_pct REAL,
+    demand_growth_2040 REAL,
+    demand_outlook TEXT DEFAULT '',
+    end_uses_json TEXT DEFAULT '[]',
+    iea_scenarios_json TEXT DEFAULT '{}',
+    us_feoc_exposed INTEGER DEFAULT 0,
+    sources_json TEXT DEFAULT '{}',
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Сопоставление кодов HS (6 знаков) с минералами (раздел 2 ТЗ)
 CREATE TABLE IF NOT EXISTS hs_mapping (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     mineral_id TEXT NOT NULL REFERENCES minerals(id) ON DELETE CASCADE,
     hs_code TEXT NOT NULL,
     stage_form TEXT NOT NULL CHECK(stage_form IN ('ore', 'concentrate', 'chemical', 'metal')),
+    tier TEXT DEFAULT 'intermediate',
+    confidence TEXT DEFAULT 'exact',
+    caveat TEXT DEFAULT '',
+    mfn_tariff_pct REAL,
     description_en TEXT DEFAULT '',
     grade_default REAL,
     stoich_factor REAL DEFAULT 1.0,
@@ -350,6 +374,20 @@ CREATE INDEX IF NOT EXISTS idx_trade_reporter ON trade_flows(reporter_iso3, part
 def init_db() -> None:
     with db_session() as conn:
         conn.executescript(SCHEMA_SQL)
+        # Safe additive migrations for existing DBs
+        for tbl, col, typedef in [
+            ("hs_mapping", "tier", "TEXT DEFAULT 'intermediate'"),
+            ("hs_mapping", "confidence", "TEXT DEFAULT 'exact'"),
+            ("hs_mapping", "caveat", "TEXT DEFAULT ''"),
+            ("hs_mapping", "mfn_tariff_pct", "REAL"),
+            ("restrictions", "hs_code", "TEXT DEFAULT ''"),
+            ("restrictions", "rate_note", "TEXT DEFAULT ''"),
+            ("restrictions", "legislation", "TEXT DEFAULT ''"),
+            ("restrictions", "year", "INTEGER DEFAULT 2024"),
+        ]:
+            existing_cols = {r[1] for r in conn.execute(f"PRAGMA table_info({tbl})").fetchall()}
+            if col not in existing_cols:
+                conn.execute(f"ALTER TABLE {tbl} ADD COLUMN {col} {typedef}")
         # BUG-01: Remove any historical duplicate trade_flows rows and enforce unique index
         conn.execute(
             """

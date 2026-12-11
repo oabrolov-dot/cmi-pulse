@@ -1,196 +1,384 @@
 {% extends "base.html" %}
 {% block content %}
+{% set palette = ['#2DD4BF', '#A78BFA', '#F5A524', '#22D3EE', '#F472B6'] %}
+{% set mcountries = multi_data.countries %}
 <main class="page-container">
-  <div class="card">
-    <form method="get" action="{{ prefix }}/compare" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-      <label for="cmpCountryFilter" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0);">{{ t.search_placeholder }}</label>
-      <input id="cmpCountryFilter" type="text" placeholder="{{ t.search_placeholder }}"
-             style="height:36px; width:180px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--border-subtle); border-radius:8px; padding:0 10px; font-size:13px;">
-      <select id="cmpSelA" name="a" aria-label="{{ t.country_a }}" style="height:36px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--compare-a); border-radius:8px; padding:0 10px;">
-        {% for c in countries %}
-          <option value="{{ c.iso3 }}" {{ 'selected' if c.iso3 == a else '' }}>A: {{ c.name }} ({{ c.iso3 }})</option>
-        {% endfor %}
-      </select>
-      <a class="btn btn-icon" href="{{ prefix }}/compare?a={{ b }}&b={{ a }}&mineral={{ mineral }}{% if year %}&year={{ year }}{% endif %}" title="{{ t.swap_btn }}" aria-label="{{ t.swap_btn }}">⇄</a>
-      <select id="cmpSelB" name="b" aria-label="{{ t.country_b }}" style="height:36px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--compare-b); border-radius:8px; padding:0 10px;">
-        {% for c in countries %}
-          <option value="{{ c.iso3 }}" {{ 'selected' if c.iso3 == b else '' }}>B: {{ c.name }} ({{ c.iso3 }})</option>
-        {% endfor %}
-      </select>
-      <select name="mineral" aria-label="{{ t.mineral_col }}" style="height:36px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--border-strong); border-radius:8px; padding:0 10px;">
-        <option value="all" {{ 'selected' if mineral == 'all' else '' }}>{{ t.all_minerals }}</option>
-        {% for m in minerals %}
-          <option value="{{ m.id }}" {{ 'selected' if m.id == mineral else '' }}>{{ m.name }} ({{ m.symbol }})</option>
-        {% endfor %}
-      </select>
-      <select name="year" aria-label="{{ t.year_col }}" style="height:36px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--border-strong); border-radius:8px; padding:0 10px; font-family:var(--font-mono);">
-        <option value="0" {{ 'selected' if not year else '' }}>{{ t.year_col }}: {{ t.latest }}</option>
-        {% for yr in [2025, 2024, 2022, 2020, 2015] %}
-          <option value="{{ yr }}" {{ 'selected' if year == yr else '' }}>{{ yr }}</option>
-        {% endfor %}
-      </select>
-      <button class="btn btn-primary" type="submit">{{ t.apply_btn }}</button>
-      <a class="btn" href="/api/export.xlsx?page=compare&lang={{ lang }}&a={{ a }}&b={{ b }}&mineral={{ mineral }}{% if year %}&year={{ year }}{% endif %}">⬇ {{ t.download_xlsx }}</a>
-    </form>
+  <!-- Mode Tabs: Countries (2-5) <-> Minerals (A vs B) -->
+  <div class="tab-bar" role="tablist" aria-label="{{ t.compare }}">
+    <button class="tab-btn {{ 'active' if active_tab != 'minerals' else '' }}" role="tab" aria-selected="{{ 'true' if active_tab != 'minerals' else 'false' }}" data-cmp-tab="tabCountries" type="button">{{ t.compare_countries_mode }}</button>
+    <button class="tab-btn {{ 'active' if active_tab == 'minerals' else '' }}" role="tab" aria-selected="{{ 'true' if active_tab == 'minerals' else 'false' }}" data-cmp-tab="tabMinerals" type="button">{{ t.compare_minerals_mode }}</button>
   </div>
 
-  <!-- Summary KPIs -->
-  <div class="kpi-grid">
-    <div class="kpi-card" style="border-left:3px solid var(--compare-a);">
-      <div class="label-mono" style="color:var(--compare-a)">{{ t.country_a }}</div>
-      <div class="kpi-val">{{ compare_data.country_a.name }}</div>
-      <div class="mono" style="font-size:12px; color:var(--text-secondary);">{{ compare_data.country_a.iso3 }}</div>
-    </div>
-    <div class="kpi-card" style="border-left:3px solid var(--compare-b);">
-      <div class="label-mono" style="color:var(--compare-b)">{{ t.country_b }}</div>
-      <div class="kpi-val">{{ compare_data.country_b.name }}</div>
-      <div class="mono" style="font-size:12px; color:var(--text-secondary);">{{ compare_data.country_b.iso3 }}</div>
-    </div>
-    <div class="kpi-card">
-      <div class="label-mono" style="color:var(--text-secondary)">{{ t.bilateral_volume }}</div>
-      <div class="kpi-val">{{ compare_data.bilateral_trade | length }}</div>
-      <div class="mono" style="font-size:12px; color:var(--text-secondary);">HS · {{ t.trade }}</div>
-    </div>
-  </div>
+  <!-- TAB A: Multi-Country Comparison (2-5 Countries) -->
+  <section id="tabCountries" class="tab-panel {{ 'active' if active_tab != 'minerals' else '' }}">
+    <div class="card">
+      <form id="multiCmpForm" method="get" action="{{ prefix }}/compare" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+        <input type="hidden" name="tab" value="countries">
+        <input type="hidden" name="isos" id="isosHiddenInput" value="{{ isos_str }}">
+        <label for="cmpCountryFilter" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0);">{{ t.search_placeholder }}</label>
+        <input id="cmpCountryFilter" type="text" placeholder="{{ t.search_placeholder }}"
+               style="height:36px; width:170px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--border-subtle); border-radius:8px; padding:0 10px; font-size:13px;">
 
-  <!-- Mini-map + Chart side by side -->
-  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(360px, 1fr)); gap:20px; margin-bottom:20px;">
-    <div class="card" style="margin-bottom:0;">
-      <h2 style="margin-top:0; font-size:18px;">{{ compare_data.country_a.name }} vs {{ compare_data.country_b.name }}</h2>
-      <div id="compareMap" style="height:340px; border-radius:8px; overflow:hidden; border:1px solid var(--border-subtle);"></div>
+        <div id="countrySlotsWrap" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          {% for sel_iso in isos %}
+          <div class="cmp-slot" style="display:flex; align-items:center; gap:4px;">
+            <select class="cmp-country-sel" aria-label="{{ t.countries_dir }} {{ loop.index }}" style="height:36px; background:var(--bg-base); color:var(--text-primary); border:1px solid {{ palette[loop.index0 % 5] }}; border-radius:8px; padding:0 8px;">
+              {% for c in countries %}
+                <option value="{{ c.iso3 }}" {{ 'selected' if c.iso3 == sel_iso else '' }}>{{ c.name }} ({{ c.iso3 }})</option>
+              {% endfor %}
+            </select>
+            {% if loop.index > 2 %}
+              <button type="button" class="btn btn-icon remove-slot-btn" title="Remove" style="width:28px; height:28px; font-size:12px;">✕</button>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+
+        <button type="button" id="addCountrySlotBtn" class="btn" style="height:36px; font-size:12px; {{ 'display:none;' if isos | length >= 5 else '' }}">{{ t.add_country_btn }}</button>
+        <a class="btn btn-icon" href="{{ prefix }}/compare?a={{ b }}&b={{ a }}&mineral={{ mineral }}{% if year %}&year={{ year }}{% endif %}" title="{{ t.swap_btn }}" aria-label="{{ t.swap_btn }}">⇄</a>
+
+        <select name="mineral" aria-label="{{ t.mineral_col }}" style="height:36px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--border-strong); border-radius:8px; padding:0 10px;">
+          <option value="all" {{ 'selected' if mineral == 'all' else '' }}>{{ t.all_minerals }}</option>
+          {% for m in minerals %}
+            <option value="{{ m.id }}" {{ 'selected' if m.id == mineral else '' }}>{{ m.name }} ({{ m.symbol }})</option>
+          {% endfor %}
+        </select>
+        <select name="year" aria-label="{{ t.year_col }}" style="height:36px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--border-strong); border-radius:8px; padding:0 10px; font-family:var(--font-mono);">
+          <option value="0" {{ 'selected' if not year else '' }}>{{ t.year_col }}: {{ t.latest }}</option>
+          {% for yr in [2025, 2024, 2022, 2020, 2015] %}
+            <option value="{{ yr }}" {{ 'selected' if year == yr else '' }}>{{ yr }}</option>
+          {% endfor %}
+        </select>
+        <button class="btn btn-primary" type="submit">{{ t.apply_btn }}</button>
+        <a class="btn" href="/api/export.xlsx?page=compare&lang={{ lang }}&a={{ a }}&b={{ b }}&mineral={{ mineral }}{% if year %}&year={{ year }}{% endif %}">⬇ {{ t.download_xlsx }}</a>
+      </form>
     </div>
 
-    <div class="card" style="margin-bottom:0;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-        <h2 style="margin:0; font-size:18px;">{{ t.compare_chart_title }}</h2>
-        <div class="pill-dock" style="height:32px;">
-          <button class="dock-seg active" data-cmp-stage="mining" type="button" style="height:24px; padding:0 10px;">{{ t.mining }}</button>
-          <button class="dock-seg" data-cmp-stage="processing" type="button" style="height:24px; padding:0 10px;">{{ t.processing }}</button>
-          <button class="dock-seg" data-cmp-stage="reserves" type="button" style="height:24px; padding:0 10px;">{{ t.reserves }}</button>
+    <!-- Summary KPIs for 2-5 selected countries -->
+    <div class="kpi-grid">
+      {% for mc in mcountries %}
+      <div class="kpi-card" style="border-left:3px solid {{ palette[loop.index0 % 5] }};">
+        <div class="label-mono" style="color:{{ palette[loop.index0 % 5] }}">#{{ loop.index }} · {{ mc.iso3 }}</div>
+        <div class="kpi-val" style="font-size:20px;"><a href="{{ prefix }}/country/{{ mc.iso3 }}" style="color:inherit;">{{ mc.name }}</a></div>
+      </div>
+      {% endfor %}
+      <div class="kpi-card">
+        <div class="label-mono" style="color:var(--text-secondary)">{{ t.bilateral_volume }}</div>
+        <div class="kpi-val">{{ multi_data.bilateral_trade | length }}</div>
+        <div class="mono" style="font-size:12px; color:var(--text-secondary);">BACI HS · {{ t.trade }}</div>
+      </div>
+    </div>
+
+    <!-- Mini-map + Grouped Multi-Country Chart -->
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(360px, 1fr)); gap:20px; margin-bottom:20px;">
+      <div class="card" style="margin-bottom:0;">
+        <h2 style="margin-top:0; font-size:18px;">
+          {% for mc in mcountries %}{{ mc.name }}{% if not loop.last %} vs {% endif %}{% endfor %}
+        </h2>
+        <div id="compareMap" style="height:340px; border-radius:8px; overflow:hidden; border:1px solid var(--border-subtle);"></div>
+      </div>
+
+      <div class="card" style="margin-bottom:0;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+          <h2 style="margin:0; font-size:18px;">{{ t.compare_chart_title }}</h2>
+          <div class="pill-dock" style="height:32px;">
+            <button class="dock-seg active" data-cmp-stage="mining" type="button" style="height:24px; padding:0 10px;">{{ t.mining }}</button>
+            <button class="dock-seg" data-cmp-stage="processing" type="button" style="height:24px; padding:0 10px;">{{ t.processing }}</button>
+            <button class="dock-seg" data-cmp-stage="reserves" type="button" style="height:24px; padding:0 10px;">{{ t.reserves }}</button>
+          </div>
+        </div>
+        <div id="butterflyChart" style="height:320px;"></div>
+      </div>
+    </div>
+
+    <!-- Multi-Country 4-Stage Comparison Table & Treemaps -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+        <h2 style="margin:0;">{{ t.compare_table_title }}</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <div class="list-chips" id="cmpStageTabs">
+            <button class="chip active" data-tbl-stage="mining" type="button">{{ t.mining }}</button>
+            <button class="chip" data-tbl-stage="processing" type="button">{{ t.processing }}</button>
+            <button class="chip" data-tbl-stage="reserves" type="button">{{ t.reserves }}</button>
+            <button class="chip" data-tbl-stage="all" type="button">{{ t.form_all }}</button>
+          </div>
+          {% if mcountries | length == 2 %}
+          <div class="pill-dock" style="height:32px;">
+            <button class="dock-seg active" id="cmpViewTreeBtn" type="button" style="height:24px; padding:0 10px;">Treemap</button>
+            <button class="dock-seg" id="cmpViewTblBtn" type="button" style="height:24px; padding:0 10px;">{{ t.view_table }}</button>
+          </div>
+          {% endif %}
         </div>
       </div>
-      <div id="butterflyChart" style="height:320px;"></div>
-    </div>
-  </div>
 
-  <!-- Side-by-Side 4-Stage Comparison: Treemap (Default) <-> Compact Table -->
-  <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
-      <h2 style="margin:0;">{{ t.compare_table_title }}</h2>
-      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-        <div class="list-chips" id="cmpStageTabs">
-          <button class="chip active" data-tbl-stage="mining" type="button">{{ t.mining }}</button>
-          <button class="chip" data-tbl-stage="processing" type="button">{{ t.processing }}</button>
-          <button class="chip" data-tbl-stage="reserves" type="button">{{ t.reserves }}</button>
-          <button class="chip" data-tbl-stage="all" type="button">{{ t.form_all }}</button>
+      {% if mcountries | length == 2 %}
+      <div id="cmpTreemapWrap" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px;">
+        <div>
+          <div class="label-mono" style="color:var(--compare-a); margin-bottom:6px;">{{ compare_data.country_a.name }} ({{ compare_data.country_a.iso3 }})</div>
+          <div id="cmpTreemapA" style="height:280px; border:1px solid var(--border-subtle); border-radius:8px;"></div>
         </div>
-        <div class="pill-dock" style="height:32px;">
-          <button class="dock-seg active" id="cmpViewTreeBtn" type="button" style="height:24px; padding:0 10px;">Treemap</button>
-          <button class="dock-seg" id="cmpViewTblBtn" type="button" style="height:24px; padding:0 10px;">{{ t.view_table }}</button>
+        <div>
+          <div class="label-mono" style="color:var(--compare-b); margin-bottom:6px;">{{ compare_data.country_b.name }} ({{ compare_data.country_b.iso3 }})</div>
+          <div id="cmpTreemapB" style="height:280px; border:1px solid var(--border-subtle); border-radius:8px;"></div>
         </div>
       </div>
+      {% endif %}
+
+      <div id="cmpTableWrap" style="display:{{ 'none' if mcountries | length == 2 else 'block' }}; overflow-x:auto;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>{{ t.mineral_col }}</th><th>{{ t.stage_col }}</th>
+              {% for mc in mcountries %}
+                <th style="color:{{ palette[loop.index0 % 5] }}">{{ mc.name }} (<span class="notranslate" translate="no">{{ mc.iso3 }}</span>) · {{ t.share_label }}</th>
+              {% endfor %}
+              {% if mcountries | length == 2 %}<th>{{ t.diff_pp }}</th>{% endif %}
+            </tr>
+          </thead>
+          <tbody id="cmpTableBody">
+            {% for r in multi_data.rows %}
+            <tr data-row-stage="{{ r.stage }}">
+              <td>{{ r.mineral_name }} (<span class="notranslate" translate="no">{{ r.mineral_symbol }}</span>)</td>
+              <td class="label-mono">{{ t[r.stage] or r.stage }}</td>
+              {% for mc in mcountries %}
+                {% set cell = r['values'][mc.iso3] %}
+                <td class="mono">
+                  {% if cell.status == 'withheld' %}<span class="status-withheld" title="{{ t.withheld_tooltip }}">{{ t.withheld_label }}</span>
+                  {% elif cell.status == 'na' %}<span class="status-na">{{ t.na }}</span>
+                  {% else %}{{ ("%.1f"|format(cell.share_pct)) ~ '%' if cell.share_pct is not none else '—' }}{% endif %}
+                </td>
+              {% endfor %}
+              {% if mcountries | length == 2 %}
+                {% set ca = r['values'][mcountries[0].iso3] %}
+                {% set cb = r['values'][mcountries[1].iso3] %}
+                <td class="mono">
+                  {% if ca.status in ('ok','zero','estimated') and cb.status in ('ok','zero','estimated') and ca.share_pct is not none and cb.share_pct is not none %}
+                    {{ "%.1f"|format(ca.share_pct - cb.share_pct) }}%
+                  {% else %}—{% endif %}
+                </td>
+              {% endif %}
+            </tr>
+            {% else %}
+            <tr><td colspan="{{ 3 + (mcountries | length) }}" style="color:var(--text-muted); padding:16px;">{{ t.na }} — <a href="{{ prefix }}/compare?isos={{ isos_str }}&mineral=all">{{ t.all_minerals }}</a></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </div>
 
-    <!-- Treemap View (Visual Side-by-Side) -->
-    <div id="cmpTreemapWrap" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px;">
-      <div>
-        <div class="label-mono" style="color:var(--compare-a); margin-bottom:6px;">{{ compare_data.country_a.name }} ({{ compare_data.country_a.iso3 }})</div>
-        <div id="cmpTreemapA" style="height:280px; border:1px solid var(--border-subtle); border-radius:8px;"></div>
-      </div>
-      <div>
-        <div class="label-mono" style="color:var(--compare-b); margin-bottom:6px;">{{ compare_data.country_b.name }} ({{ compare_data.country_b.iso3 }})</div>
-        <div id="cmpTreemapB" style="height:280px; border:1px solid var(--border-subtle); border-radius:8px;"></div>
-      </div>
-    </div>
-
-    <!-- Compact Filtered Table View -->
-    <div id="cmpTableWrap" style="display:none; overflow-x:auto;">
+    <!-- Bilateral Trade -->
+    <div class="card">
+      <h3 style="margin-top:0;">{{ t.bilateral_trade }}</h3>
+      <div class="table-scroll">
       <table class="data-table">
-        <thead>
+        <thead><tr><th>{{ t.reporter }}</th><th>{{ t.partner }}</th><th>{{ t.mineral_col }}</th><th>{{ t.hs_code }}</th><th>{{ t.year_col }}</th><th>{{ t.value_usd }}</th><th>{{ t.weight_t }}</th></tr></thead>
+        <tbody>
+          {% for f in multi_data.bilateral_trade %}
           <tr>
-            <th>{{ t.mineral_col }}</th><th>{{ t.stage_col }}</th>
-            <th style="color:var(--compare-a)">{{ compare_data.country_a.name }} (<span class="notranslate" translate="no">{{ compare_data.country_a.iso3 }}</span>) · {{ t.share_label }}</th>
-            <th style="color:var(--compare-b)">{{ compare_data.country_b.name }} (<span class="notranslate" translate="no">{{ compare_data.country_b.iso3 }}</span>) · {{ t.share_label }}</th>
-            <th>{{ t.diff_pp }}</th>
-          </tr>
-        </thead>
-        <tbody id="cmpTableBody">
-          {% for r in compare_data.rows %}
-          <tr data-row-stage="{{ r.stage }}">
-            <td>{{ r.mineral_name }} (<span class="notranslate" translate="no">{{ r.mineral_symbol }}</span>)</td>
-            <td class="label-mono">{{ t[r.stage] or r.stage }}</td>
-            <td class="mono">
-              {% if r.a.status == 'withheld' %}<span class="status-withheld" title="{{ t.withheld_tooltip }}">{{ t.withheld_label }}</span>
-              {% elif r.a.status == 'na' %}<span class="status-na">{{ t.na }}</span>
-              {% else %}{{ ("%.1f"|format(r.a.share_pct)) ~ '%' if r.a.share_pct is not none else '—' }}{% endif %}
-            </td>
-            <td class="mono">
-              {% if r.b.status == 'withheld' %}<span class="status-withheld" title="{{ t.withheld_tooltip }}">{{ t.withheld_label }}</span>
-              {% elif r.b.status == 'na' %}<span class="status-na">{{ t.na }}</span>
-              {% else %}{{ ("%.1f"|format(r.b.share_pct)) ~ '%' if r.b.share_pct is not none else '—' }}{% endif %}
-            </td>
-            <td class="mono">{{ ("%.1f"|format(r.diff_share_pct)) ~ '%' if r.diff_share_pct is not none else '—' }}</td>
+            <td><a href="{{ prefix }}/country/{{ f.reporter_iso3 }}">{{ f.reporter_name or f.reporter_iso3 }}</a></td>
+            <td><a href="{{ prefix }}/country/{{ f.partner_iso3 }}">{{ f.partner_name or f.partner_iso3 }}</a></td>
+            <td>{{ f.mineral_name }}</td>
+            <td class="mono">{{ f.hs_code }}</td>
+            <td class="mono">{{ f.year }}</td>
+            <td class="mono">{{ ("{:,.0f}".format(f.value_usd or 0)).replace(",", " ") if lang != 'en' else "{:,.0f}".format(f.value_usd or 0) }} USD</td>
+            <td class="mono">{{ ("{:,.0f}".format(f.net_weight_t or 0)).replace(",", " ") if lang != 'en' else "{:,.0f}".format(f.net_weight_t or 0) }} t</td>
           </tr>
           {% else %}
-          <tr><td colspan="5" style="color:var(--text-muted); padding:16px;">{{ t.na }} — <a href="{{ prefix }}/compare?a={{ a }}&b={{ b }}&mineral=all">{{ t.all_minerals }}</a></td></tr>
+          <tr><td colspan="7" style="color:var(--text-muted); padding:16px;">{{ t.na }}</td></tr>
           {% endfor %}
         </tbody>
       </table>
+      </div>
     </div>
-  </div>
+  </section>
 
-  <!-- Bilateral Trade -->
-  <div class="card">
-    <h3 style="margin-top:0;">{{ t.bilateral_trade }}</h3>
-    <div class="table-scroll">
-    <table class="data-table">
-      <thead><tr><th>{{ t.reporter }}</th><th>{{ t.partner }}</th><th>{{ t.mineral_col }}</th><th>{{ t.hs_code }}</th><th>{{ t.year_col }}</th><th>{{ t.value_usd }}</th><th>{{ t.weight_t }}</th></tr></thead>
-      <tbody>
-        {% for f in compare_data.bilateral_trade %}
-        <tr>
-          <td><a href="{{ prefix }}/country/{{ f.reporter_iso3 }}">{{ f.reporter_name or f.reporter_iso3 }}</a></td>
-          <td><a href="{{ prefix }}/country/{{ f.partner_iso3 }}">{{ f.partner_name or f.partner_iso3 }}</a></td>
-          <td>{{ f.mineral_name }}</td>
-          <td class="mono">{{ f.hs_code }}</td>
-          <td class="mono">{{ f.year }}</td>
-          <td class="mono">{{ ("{:,.0f}".format(f.value_usd or 0)).replace(",", " ") if lang != 'en' else "{:,.0f}".format(f.value_usd or 0) }} USD</td>
-          <td class="mono">{{ ("{:,.0f}".format(f.net_weight_t or 0)).replace(",", " ") if lang != 'en' else "{:,.0f}".format(f.net_weight_t or 0) }} t</td>
-        </tr>
-        {% else %}
-        <tr><td colspan="7" style="color:var(--text-muted); padding:16px;">
-          {{ t.na }} — <a href="{{ prefix }}/compare?a={{ a }}&b={{ b }}&mineral=all">{{ t.all_minerals }}</a>
-        </td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <!-- TAB B: Mineral vs Mineral Comparison -->
+  <section id="tabMinerals" class="tab-panel {{ 'active' if active_tab == 'minerals' else '' }}">
+    <div class="card">
+      <form method="get" action="{{ prefix }}/compare" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+        <input type="hidden" name="tab" value="minerals">
+        <select name="m1" aria-label="Mineral A" style="height:36px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--compare-a); border-radius:8px; padding:0 10px;">
+          {% for m in minerals %}
+            <option value="{{ m.slug }}" {{ 'selected' if m.slug == m1 or m.id == m1 else '' }}>A: {{ m.name }} ({{ m.symbol }})</option>
+          {% endfor %}
+        </select>
+        <span class="label-mono" style="color:var(--text-muted);">VS</span>
+        <select name="m2" aria-label="Mineral B" style="height:36px; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--compare-b); border-radius:8px; padding:0 10px;">
+          {% for m in minerals %}
+            <option value="{{ m.slug }}" {{ 'selected' if m.slug == m2 or m.id == m2 else '' }}>B: {{ m.name }} ({{ m.symbol }})</option>
+          {% endfor %}
+        </select>
+        <button class="btn btn-primary" type="submit">{{ t.apply_btn }}</button>
+      </form>
     </div>
-  </div>
+
+    {% if mineral_cmp and not mineral_cmp.error %}
+    {% set ma = mineral_cmp.a %}
+    {% set mb = mineral_cmp.b %}
+    <div class="card">
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>{{ t.mineral_col }}</th>
+              <th style="color:var(--compare-a)"><a href="{{ prefix }}/mineral/{{ ma.slug }}">{{ ma.name }} ({{ ma.symbol }})</a></th>
+              <th style="color:var(--compare-b)"><a href="{{ prefix }}/mineral/{{ mb.slug }}">{{ mb.name }} ({{ mb.symbol }})</a></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>{{ t.hhi_mining }}</td>
+              <td class="mono">{{ (ma.hhi_mining ~ ' / 10 000') if ma.hhi_mining is not none else t.na }}</td>
+              <td class="mono">{{ (mb.hhi_mining ~ ' / 10 000') if mb.hhi_mining is not none else t.na }}</td>
+            </tr>
+            <tr>
+              <td>{{ t.hhi_processing }}</td>
+              <td class="mono">{{ (ma.hhi_processing ~ ' / 10 000') if ma.hhi_processing is not none else t.na }}</td>
+              <td class="mono">{{ (mb.hhi_processing ~ ' / 10 000') if mb.hhi_processing is not none else t.na }}</td>
+            </tr>
+            <tr>
+              <td>{{ t.supply_risk_index }}</td>
+              <td class="mono"><strong>{{ ma.composite_risk }} / 100</strong></td>
+              <td class="mono"><strong>{{ mb.composite_risk }} / 100</strong></td>
+            </tr>
+            <tr>
+              <td>{{ t.eu_crma_65 }}</td>
+              <td class="mono">{{ (ma.eu_crma_max_share_pct ~ '% · ' ~ (ma.eu_crma_top_name or '')) if ma.eu_crma_max_share_pct is not none else t.na }}</td>
+              <td class="mono">{{ (mb.eu_crma_max_share_pct ~ '% · ' ~ (mb.eu_crma_top_name or '')) if mb.eu_crma_max_share_pct is not none else t.na }}</td>
+            </tr>
+            <tr>
+              <td>{{ t.feoc_exposed }}</td>
+              <td>{{ '⚠' if ma.us_feoc_exposed else '—' }}</td>
+              <td>{{ '⚠' if mb.us_feoc_exposed else '—' }}</td>
+            </tr>
+            <tr>
+              <td>{{ t.eol_rir_title }}</td>
+              <td class="mono">{{ (ma.eol_rir_pct ~ '%') if ma.eol_rir_pct is not none else t.na }}</td>
+              <td class="mono">{{ (mb.eol_rir_pct ~ '%') if mb.eol_rir_pct is not none else t.na }}</td>
+            </tr>
+            <tr>
+              <td>{{ t.companionality_title }}</td>
+              <td class="mono">{{ (ma.companionality_pct ~ '%') if ma.companionality_pct is not none else t.na }}</td>
+              <td class="mono">{{ (mb.companionality_pct ~ '%') if mb.companionality_pct is not none else t.na }}</td>
+            </tr>
+            <tr>
+              <td>{{ t.iea_scenarios_title }} (2040)</td>
+              <td class="mono">{{ ('×' ~ ma.demand_growth_2040) if ma.demand_growth_2040 else t.na }}</td>
+              <td class="mono">{{ ('×' ~ mb.demand_growth_2040) if mb.demand_growth_2040 else t.na }}</td>
+            </tr>
+            <tr>
+              <td>{{ t.price_5y }}</td>
+              <td class="mono">
+                {% if ma.latest_price %}{{ "{:,.0f}".format(ma.latest_price.value) }} USD ({{ ma.latest_price.date[:4] }}){% if ma.price_yoy_pct is not none %} · {{ ("%+.1f"|format(ma.price_yoy_pct)) }}%{% endif %}{% else %}{{ t.na }}{% endif %}
+              </td>
+              <td class="mono">
+                {% if mb.latest_price %}{{ "{:,.0f}".format(mb.latest_price.value) }} USD ({{ mb.latest_price.date[:4] }}){% if mb.price_yoy_pct is not none %} · {{ ("%+.1f"|format(mb.price_yoy_pct)) }}%{% endif %}{% else %}{{ t.na }}{% endif %}
+              </td>
+            </tr>
+            <tr>
+              <td>{{ t.oecd_restricted_share }}</td>
+              <td class="mono">{{ ma.restricted_supply_pct }}% ({{ ma.restrictions_count }} OECD)</td>
+              <td class="mono">{{ mb.restricted_supply_pct }}% ({{ mb.restrictions_count }} OECD)</td>
+            </tr>
+            <tr>
+              <td>{{ t.mining }} (Top 3)</td>
+              <td style="font-size:12px;">{% for x in ma.top_mining %}{{ x.name }} ({{ x.share_pct }}%){% if not loop.last %}, {% endif %}{% else %}{{ t.na }}{% endfor %}</td>
+              <td style="font-size:12px;">{% for x in mb.top_mining %}{{ x.name }} ({{ x.share_pct }}%){% if not loop.last %}, {% endif %}{% else %}{{ t.na }}{% endfor %}</td>
+            </tr>
+            <tr>
+              <td>{{ t.processing }} (Top 3)</td>
+              <td style="font-size:12px;">{% for x in ma.top_processing %}{{ x.name }} ({{ x.share_pct }}%){% if not loop.last %}, {% endif %}{% else %}{{ t.na }}{% endfor %}</td>
+              <td style="font-size:12px;">{% for x in mb.top_processing %}{{ x.name }} ({{ x.share_pct }}%){% if not loop.last %}, {% endif %}{% else %}{{ t.na }}{% endfor %}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+  </section>
 </main>
 {% endblock %}
 
 {% block scripts %}
 <script>
+  const multiCountries = {{ multi_data.countries | tojson }};
+  const multiRows = {{ multi_data.rows | tojson }};
   const cmpRows = {{ compare_data.rows | tojson }};
-  const isoA = "{{ compare_data.country_a.iso3 }}";
-  const isoB = "{{ compare_data.country_b.iso3 }}";
   const nameA = "{{ compare_data.country_a.name }}";
   const nameB = "{{ compare_data.country_b.name }}";
-  const coordA = [{{ compare_data.country_a.lon or 0 }}, {{ compare_data.country_a.lat or 0 }}];
-  const coordB = [{{ compare_data.country_b.lon or 0 }}, {{ compare_data.country_b.lat or 0 }}];
+  const cmpPalette = ["#2DD4BF", "#A78BFA", "#F5A524", "#22D3EE", "#F472B6"];
 
   document.addEventListener("DOMContentLoaded", () => {
+    // Compare mode tab toggle
+    document.querySelectorAll("[data-cmp-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tgt = btn.dataset.cmpTab;
+        document.querySelectorAll("[data-cmp-tab]").forEach((b) => b.classList.toggle("active", b === btn));
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === tgt));
+        window.dispatchEvent(new Event("resize"));
+      });
+    });
+
+    // Multi-country slots (2-5) serialization on submit
+    const form = document.getElementById("multiCmpForm");
+    const slotsWrap = document.getElementById("countrySlotsWrap");
+    const addBtn = document.getElementById("addCountrySlotBtn");
+    const hiddenIsos = document.getElementById("isosHiddenInput");
+
+    function syncHiddenIsos() {
+      const vals = Array.from(document.querySelectorAll(".cmp-country-sel")).map((s) => s.value);
+      if (hiddenIsos) hiddenIsos.value = vals.join(",");
+      if (addBtn) addBtn.style.display = vals.length >= 5 ? "none" : "";
+    }
+    slotsWrap?.addEventListener("click", (e) => {
+      if (e.target.classList.contains("remove-slot-btn")) {
+        e.target.closest(".cmp-slot")?.remove();
+        syncHiddenIsos();
+      }
+    });
+    slotsWrap?.addEventListener("change", syncHiddenIsos);
+    addBtn?.addEventListener("click", () => {
+      const current = document.querySelectorAll(".cmp-country-sel");
+      if (current.length >= 5) return;
+      const idx = current.length;
+      const clone = current[0].cloneNode(true);
+      clone.style.borderColor = cmpPalette[idx % cmpPalette.length];
+      clone.value = ["AUS", "USA", "UZB", "KAZ", "CHL"][idx % 5];
+      const div = document.createElement("div");
+      div.className = "cmp-slot";
+      div.style.cssText = "display:flex; align-items:center; gap:4px;";
+      div.appendChild(clone);
+      const rm = document.createElement("button");
+      rm.type = "button";
+      rm.className = "btn btn-icon remove-slot-btn";
+      rm.style.cssText = "width:28px; height:28px; font-size:12px;";
+      rm.textContent = "✕";
+      div.appendChild(rm);
+      slotsWrap.appendChild(div);
+      syncHiddenIsos();
+    });
+    form?.addEventListener("submit", syncHiddenIsos);
+
     document.getElementById("cmpCountryFilter")?.addEventListener("input", (e) => {
       const q = (e.target.value || "").trim().toLowerCase();
-      ["cmpSelA", "cmpSelB"].forEach((sid) => {
-        const sel = document.getElementById(sid);
-        if (!sel) return;
+      document.querySelectorAll(".cmp-country-sel").forEach((sel) => {
         Array.from(sel.options).forEach((opt) => {
           opt.hidden = Boolean(q && !opt.textContent.toLowerCase().includes(q) && !opt.selected);
         });
       });
     });
-    window.renderButterflyChart("butterflyChart", cmpRows, nameA, nameB, "mining");
-    window.renderCompareTreemaps("cmpTreemapA", "cmpTreemapB", cmpRows, nameA, nameB, "mining");
+
+    function drawCompareStageChart(st) {
+      if (multiCountries.length === 2) {
+        window.renderButterflyChart("butterflyChart", cmpRows, nameA, nameB, st);
+      } else {
+        window.renderMultiCountryChart("butterflyChart", multiCountries, multiRows, st);
+      }
+    }
+    drawCompareStageChart("mining");
+    if (multiCountries.length === 2) {
+      window.renderCompareTreemaps("cmpTreemapA", "cmpTreemapB", cmpRows, nameA, nameB, "mining");
+    }
 
     let activeTblStage = "mining";
     function filterCmpTable() {
@@ -205,8 +393,10 @@
         document.querySelectorAll("#cmpStageTabs .chip").forEach((b) => b.classList.toggle("active", b === btn));
         activeTblStage = btn.dataset.tblStage;
         filterCmpTable();
-        const treeStage = activeTblStage === "all" ? "mining" : activeTblStage;
-        window.renderCompareTreemaps("cmpTreemapA", "cmpTreemapB", cmpRows, nameA, nameB, treeStage);
+        if (multiCountries.length === 2) {
+          const treeStage = activeTblStage === "all" ? "mining" : activeTblStage;
+          window.renderCompareTreemaps("cmpTreemapA", "cmpTreemapB", cmpRows, nameA, nameB, treeStage);
+        }
       });
     });
 
@@ -216,25 +406,31 @@
     const tblWrap = document.getElementById("cmpTableWrap");
     treeBtn?.addEventListener("click", () => {
       treeBtn.classList.add("active");
-      tblBtn.classList.remove("active");
-      treeWrap.style.display = "grid";
-      tblWrap.style.display = "none";
+      tblBtn?.classList.remove("active");
+      if (treeWrap) treeWrap.style.display = "grid";
+      if (tblWrap) tblWrap.style.display = "none";
     });
     tblBtn?.addEventListener("click", () => {
       tblBtn.classList.add("active");
-      treeBtn.classList.remove("active");
-      treeWrap.style.display = "none";
-      tblWrap.style.display = "block";
+      treeBtn?.classList.remove("active");
+      if (treeWrap) treeWrap.style.display = "none";
+      if (tblWrap) tblWrap.style.display = "block";
     });
 
     document.querySelectorAll("[data-cmp-stage]").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll("[data-cmp-stage]").forEach((b) => b.classList.toggle("active", b === btn));
-        window.renderButterflyChart("butterflyChart", cmpRows, nameA, nameB, btn.dataset.cmpStage);
+        drawCompareStageChart(btn.dataset.cmpStage);
       });
     });
 
-    // Mini political map highlighting A (#2DD4BF) and B (#A78BFA)
+    // Mini political map highlighting all 2-5 selected countries
+    const matchExpr = ["match", ["coalesce", ["get", "ISO_A3"], ["get", "ADM0_A3"], ""]];
+    multiCountries.forEach((mc, idx) => {
+      matchExpr.push(mc.iso3, cmpPalette[idx % cmpPalette.length]);
+    });
+    matchExpr.push("#152232");
+
     const cmap = new maplibregl.Map({
       container: "compareMap",
       style: {
@@ -248,39 +444,8 @@
     cmap.on("load", async () => {
       const geo = await (await fetch("/static/data/world_countries.geojson")).json();
       cmap.addSource("world", { type: "geojson", data: geo });
-      cmap.addLayer({
-        id: "world-fill",
-        type: "fill",
-        source: "world",
-        paint: {
-          "fill-color": [
-            "match", ["coalesce", ["get", "ISO_A3"], ["get", "ADM0_A3"], ""],
-            isoA, "#2DD4BF",
-            isoB, "#A78BFA",
-            "#152232",
-          ],
-          "fill-opacity": 0.88,
-        },
-      });
-      cmap.addLayer({
-        id: "world-line",
-        type: "line",
-        source: "world",
-        paint: { "line-color": "#34465E", "line-width": 0.6 },
-      });
-      cmap.addSource("link-line", {
-        type: "geojson",
-        data: {
-          type: "Feature",
-          geometry: { type: "LineString", coordinates: [coordA, coordB] },
-        },
-      });
-      cmap.addLayer({
-        id: "link-line-layer",
-        type: "line",
-        source: "link-line",
-        paint: { "line-color": "#F5A524", "line-width": 2, "line-dasharray": [2, 2] },
-      });
+      cmap.addLayer({ id: "world-fill", type: "fill", source: "world", paint: { "fill-color": matchExpr, "fill-opacity": 0.88 } });
+      cmap.addLayer({ id: "world-line", type: "line", source: "world", paint: { "line-color": "#34465E", "line-width": 0.6 } });
     });
   });
 </script>

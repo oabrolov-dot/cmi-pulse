@@ -150,14 +150,15 @@ window.renderCountryTreemap = function (domId, stats, prefix) {
   return chart;
 };
 
-window.renderHistoryChart = function (domId, history) {
+window.renderHistoryChart = function (domId, history, mode = "share") {
   const el = document.getElementById(domId);
   if (!el || !window.echarts || !history || !history.length) return;
   const th = window.getChartTheme();
-  const chart = echarts.init(el);
+  const chart = echarts.getInstanceByDom(el) || echarts.init(el);
   const years = Array.from(new Set(history.map((h) => h.year))).sort((a, b) => a - b);
   const topCountries = Array.from(new Set(history.filter((h) => h.year === years[years.length - 1]).slice(0, 5).map((h) => h.country_name)));
   const palette = ["#2DD4BF", "#A78BFA", "#F5A524", "#22D3EE", "#F472B6"];
+  const valField = mode === "tonnes" ? "value" : "share_pct";
   const series = topCountries.map((cname, idx) => ({
     name: cname,
     type: "line",
@@ -165,7 +166,7 @@ window.renderHistoryChart = function (domId, history) {
     showSymbol: true,
     symbolSize: 6,
     connectNulls: false,
-    data: history.filter((h) => h.country_name === cname).map((h) => [h.year, h.share_pct]),
+    data: history.filter((h) => h.country_name === cname && h[valField] != null).map((h) => [h.year, h[valField]]),
     lineStyle: { width: 2.5, color: palette[idx % palette.length] },
     itemStyle: { color: palette[idx % palette.length] },
   }));
@@ -173,11 +174,18 @@ window.renderHistoryChart = function (domId, history) {
     backgroundColor: "transparent",
     tooltip: { trigger: "axis", backgroundColor: th.bgElevated, borderColor: th.borderStrong, textStyle: { color: th.textPrimary, fontFamily: "JetBrains Mono", fontSize: 12 } },
     legend: { data: topCountries, textStyle: { color: th.textPrimary, fontSize: 11 }, top: 0 },
-    grid: { left: 48, right: 20, top: 36, bottom: 28 },
+    grid: { left: mode === "tonnes" ? 72 : 48, right: 20, top: 36, bottom: 28 },
     xAxis: { type: "value", min: years[0], max: years[years.length - 1], minInterval: 1, axisLabel: { color: th.textSecondary, formatter: (v) => String(Math.round(v)) }, axisLine: { lineStyle: { color: th.borderSubtle } } },
-    yAxis: { type: "value", axisLabel: { color: th.textSecondary, formatter: "{value}%" }, splitLine: { lineStyle: { color: th.borderSubtle } } },
+    yAxis: {
+      type: "value",
+      axisLabel: {
+        color: th.textSecondary,
+        formatter: (v) => mode === "tonnes" ? (v >= 1000 ? `${Math.round(v / 1000)}k t` : `${v} t`) : `${v}%`,
+      },
+      splitLine: { lineStyle: { color: th.borderSubtle } },
+    },
     series,
-  });
+  }, true);
   window.addEventListener("resize", () => chart.resize());
   return chart;
 };
@@ -285,6 +293,144 @@ window.renderButterflyChart = function (domId, rows, nameA, nameB, stageFilter =
       },
     ],
   });
+  window.addEventListener("resize", () => chart.resize());
+  return chart;
+};
+
+window.renderIEAScenariosChart = function (domId, scenarios) {
+  const el = document.getElementById(domId);
+  if (!el || !window.echarts || !scenarios) return;
+  const keys = ["2024", "STEPS_2030", "APS_2030", "NZE_2030", "APS_2040"];
+  const labels = ["2024 Base", "STEPS 2030", "APS 2030", "NZE 2030", "APS 2040"];
+  const vals = keys.map((k) => scenarios[k] || 0);
+  if (!vals.some((v) => v > 0)) return;
+  const th = window.getChartTheme();
+  const chart = echarts.getInstanceByDom(el) || echarts.init(el);
+  const barColors = ["#64748B", "#22D3EE", "#2DD4BF", "#10B981", "#A78BFA"];
+  chart.setOption({
+    backgroundColor: "transparent",
+    tooltip: { trigger: "axis", backgroundColor: th.bgElevated, borderColor: th.borderStrong, textStyle: { color: th.textPrimary, fontFamily: "JetBrains Mono", fontSize: 12 }, formatter: (p) => `${p[0].name}: <strong>${p[0].value}</strong> (2024 = 100)` },
+    grid: { left: 50, right: 20, top: 24, bottom: 32 },
+    xAxis: { type: "category", data: labels, axisLabel: { color: th.textPrimary, fontSize: 11 }, axisLine: { lineStyle: { color: th.borderSubtle } } },
+    yAxis: { type: "value", axisLabel: { color: th.textSecondary, fontSize: 11 }, splitLine: { lineStyle: { color: th.borderSubtle } } },
+    series: [{
+      type: "bar",
+      data: vals.map((v, idx) => ({ value: v, itemStyle: { color: barColors[idx % barColors.length], borderRadius: [4, 4, 0, 0] } })),
+      barMaxWidth: 40,
+      label: { show: true, position: "top", color: th.textPrimary, fontFamily: "JetBrains Mono", fontSize: 11, formatter: (p) => `${Math.round(p.value)}` },
+    }],
+  });
+  window.addEventListener("resize", () => chart.resize());
+  return chart;
+};
+
+window.renderEndUsesChart = function (domId, endUses) {
+  const el = document.getElementById(domId);
+  if (!el || !window.echarts || !endUses || !endUses.length) return;
+  const valid = endUses.filter((u) => u.pct_2040 != null).slice().reverse();
+  if (!valid.length) return;
+  const th = window.getChartTheme();
+  const chart = echarts.getInstanceByDom(el) || echarts.init(el);
+  chart.setOption({
+    backgroundColor: "transparent",
+    tooltip: { trigger: "axis", backgroundColor: th.bgElevated, borderColor: th.borderStrong, textStyle: { color: th.textPrimary, fontFamily: "JetBrains Mono", fontSize: 12 }, formatter: (p) => `${p[0].name}: <strong>${p[0].value}%</strong>` },
+    grid: { left: 150, right: 32, top: 12, bottom: 24 },
+    xAxis: { type: "value", max: 100, axisLabel: { color: th.textSecondary, formatter: "{value}%" }, splitLine: { lineStyle: { color: th.borderSubtle } } },
+    yAxis: { type: "category", data: valid.map((u) => u.tech), axisLabel: { color: th.textPrimary, fontSize: 11 }, axisLine: { lineStyle: { color: th.borderSubtle } } },
+    series: [{
+      type: "bar",
+      data: valid.map((u) => u.pct_2040),
+      itemStyle: { color: "#0E7490", borderRadius: [0, 4, 4, 0] },
+      barWidth: 16,
+    }],
+  });
+  window.addEventListener("resize", () => chart.resize());
+  return chart;
+};
+
+window.renderTradeHeatmap = function (domId, matrix) {
+  const el = document.getElementById(domId);
+  if (!el || !window.echarts || !matrix || !matrix.exporters?.length || !matrix.importers?.length) return;
+  const th = window.getChartTheme();
+  const chart = echarts.getInstanceByDom(el) || echarts.init(el);
+  const expNames = matrix.exporters.map((e) => e.name);
+  const impNames = matrix.importers.map((i) => i.name);
+  const maxVal = Math.max(matrix.max_val || 1, 1);
+  chart.setOption({
+    backgroundColor: "transparent",
+    tooltip: {
+      position: "top",
+      backgroundColor: th.bgElevated,
+      borderColor: th.borderStrong,
+      textStyle: { color: th.textPrimary, fontFamily: "JetBrains Mono", fontSize: 12 },
+      formatter: (p) => `${expNames[p.value[1]]} → ${impNames[p.value[0]]}: <strong>${window.formatCompactUsd ? window.formatCompactUsd(p.value[2]) : p.value[2]}</strong>`,
+    },
+    grid: { left: 115, right: 24, top: 12, bottom: 56 },
+    xAxis: { type: "category", data: impNames, axisLabel: { color: th.textPrimary, fontSize: 11, rotate: 20 }, splitArea: { show: true } },
+    yAxis: { type: "category", data: expNames, axisLabel: { color: th.textPrimary, fontSize: 11 }, splitArea: { show: true } },
+    visualMap: {
+      min: 0,
+      max: maxVal,
+      show: false,
+      inRange: { color: ["#131C26", "#0E7490", "#2DD4BF"] },
+    },
+    series: [{
+      type: "heatmap",
+      data: matrix.cells,
+      label: {
+        show: true,
+        color: "#EDEDED",
+        fontSize: 10,
+        fontFamily: "JetBrains Mono",
+        formatter: (p) => {
+          const v = p.value[2];
+          if (!v || v <= 0) return "";
+          if (v >= 1e9) return `$${(v / 1e9).toFixed(1)}B`;
+          if (v >= 1e6) return `$${Math.round(v / 1e6)}M`;
+          return `$${Math.round(v / 1e3)}K`;
+        },
+      },
+      emphasis: { itemStyle: { shadowBlur: 8, shadowColor: "rgba(0,0,0,0.5)" } },
+    }],
+  });
+  window.addEventListener("resize", () => chart.resize());
+  return chart;
+};
+
+window.renderMultiCountryChart = function (domId, countries, rows, stageFilter = "mining") {
+  const el = document.getElementById(domId);
+  if (!el || !window.echarts || !countries || !countries.length) return;
+  const th = window.getChartTheme();
+  const chart = echarts.getInstanceByDom(el) || echarts.init(el);
+  const palette = ["#2DD4BF", "#A78BFA", "#F5A524", "#22D3EE", "#F472B6"];
+  const stageRows = (rows || [])
+    .filter((r) => r.stage === stageFilter)
+    .map((r) => {
+      const mx = Math.max(...countries.map((c) => (r.values[c.iso3]?.share_pct || 0)));
+      return { ...r, _mx: mx };
+    })
+    .filter((r) => r._mx > 0)
+    .sort((a, b) => b._mx - a._mx)
+    .slice(0, 10)
+    .reverse();
+
+  const series = countries.map((c, idx) => ({
+    name: `${c.name} (${c.iso3})`,
+    type: "bar",
+    data: stageRows.map((r) => (r.values[c.iso3]?.share_pct != null ? r.values[c.iso3].share_pct : 0)),
+    itemStyle: { color: palette[idx % palette.length], borderRadius: [0, 3, 3, 0] },
+    barMaxWidth: 12,
+  }));
+
+  chart.setOption({
+    backgroundColor: "transparent",
+    tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, backgroundColor: th.bgElevated, borderColor: th.borderStrong, textStyle: { color: th.textPrimary, fontFamily: "JetBrains Mono", fontSize: 12 } },
+    legend: { data: countries.map((c) => `${c.name} (${c.iso3})`), textStyle: { color: th.textPrimary, fontSize: 11 }, top: 0 },
+    grid: { left: 130, right: 24, top: 36, bottom: 28 },
+    xAxis: { type: "value", axisLabel: { color: th.textSecondary, formatter: "{value}%" }, splitLine: { lineStyle: { color: th.borderSubtle } } },
+    yAxis: { type: "category", data: stageRows.map((r) => `${r.mineral_name} (${r.mineral_symbol})`), axisLabel: { color: th.textPrimary, fontSize: 11 }, axisLine: { lineStyle: { color: th.borderStrong } } },
+    series,
+  }, true);
   window.addEventListener("resize", () => chart.resize());
   return chart;
 };

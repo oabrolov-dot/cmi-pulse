@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.db import init_db
+from app.etl.real_ingest import ensure_real_datasets
 from app.etl.seed_data import seed_all
 from app.etl.tz_updates import apply_tz_updates
 from app.routers import admin, api, pages
@@ -18,6 +19,7 @@ def create_app() -> FastAPI:
     seed_all(force=False)
     init_db()
     apply_tz_updates()
+    ensure_real_datasets()
 
     app = FastAPI(
         title="CMI — Critical Minerals Intelligence API",
