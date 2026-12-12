@@ -111,7 +111,7 @@ CMA_NAME_TO_MID = {
 }
 
 COMTRADE_HS_MAP = {
-    "810520": ("co", "chemical"),
+    "810520": ("co", "concentrate"),
     "282200": ("co", "chemical"),
     "260500": ("co", "ore"),
     "740311": ("cu", "metal"),
@@ -252,19 +252,49 @@ def ingest_all_real_datasets() -> Dict[str, int]:
         # Canonical unit alignment for Helium
         conn.execute("UPDATE minerals SET base_unit = 'million m3' WHERE id = 'he'")
 
-        # Official CA Legal / Registry URLs (replaces https://gov.uz/, https://tj/, https://tm/ stubs)
+        # Official CA Legal / Registry URLs (direct legislative texts: Lex.uz, Adilet.zan.kz, UN FAOLEX)
         ca_urls = {
             "ca-uzb-2025": "https://lex.uz/docs/7222471",
             "ca-kaz-2025": "https://adilet.zan.kz/rus/docs/P2300001221",
-            "ca-kgz-2025": "https://cbd.minjust.gov.kg/",
-            "ca-tjk-2025": "https://mmk.tj/",
-            "ca-tkm-2025": "https://minjust.gov.tm/",
+            "ca-kgz-2025": "https://www.fao.org/faolex/results/details/en/c/LEX-FAOC196106/",
+            "ca-tjk-2025": "https://www.fao.org/faolex/results/details/en/c/LEX-FAOC063095/",
+            "ca-tkm-2025": "https://www.fao.org/faolex/results/details/en/c/LEX-FAOC145335/",
         }
         for lid, u in ca_urls.items():
             conn.execute("UPDATE critical_list SET source_url = ? WHERE id = ?", (u, lid))
 
-        # Remove duplicated Sautbay deposit
+        # Remove duplicated Sautbay deposit & enrich authentic Uzbekistan strategic assets
         conn.execute("DELETE FROM deposits WHERE id = 'dep-uzb-sautbay'")
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO deposits (id, name, country_iso3, lat, lon, minerals_json, status, operator, capacity, unit, source, updated_at)
+            VALUES
+              ('dep-uzb-muruntau', 'Muruntau (Silver / Tellurium / Selenium)', 'UZB', 41.52, 64.58, '["ag", "te", "se"]', 'production', 'NGMK (Navoi)', NULL, 't/yr', 'NGMK / USGS MCS 2026', ?),
+              ('dep-uzb-tebinbulak', 'Tebinbulak Titanomagnetite & Vanadium', 'UZB', 42.13, 60.75, '["ti", "v"]', 'development', 'Tebinbulak Mining', NULL, 't/yr', 'Uzbekgeologiya', ?),
+              ('dep-uzb-khandiza', 'Khandiza Polymetallic Mine (Zn / Pb / Cd / In)', 'UZB', 38.55, 67.62, '["zn", "pb", "cd", "in", "ag"]', 'production', 'AGMK', 65000, 't/yr', 'AGMK Registry', ?)
+            """,
+            (now, now, now),
+        )
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO facilities (id, name, type, country_iso3, lat, lon, minerals_json, capacity, unit, source, updated_at)
+            VALUES
+              ('fac-uzktjm-chirchik', 'UzKTJM Chirchik Refractory Metals Plant', 'refinery', 'UZB', 41.47, 69.58, '["w", "mo", "re"]', 1800, 't W/Mo/yr', 'TMK / Open Registry UZB', ?),
+              ('fac-navoiyuran-gmz', 'Navoiyuran Hydrometallurgical Complex (U)', 'refinery', 'UZB', 40.10, 65.37, '["u"]', 4000, 't U/yr', 'Navoiyuran / WNA', ?)
+            """,
+            (now, now),
+        )
+
+        # Update Uranium risk_note to reflect verified WNA 2024 shares (38.6% KAZ, 23.8% CAN, 6.6% UZB)
+        conn.execute(
+            """
+            UPDATE minerals SET
+                risk_note_en = 'High concentration in Kazakhstan (38.6% of global mining) and Canada (23.8%), plus processing and enrichment bottlenecks.',
+                risk_note_ru = 'Высокая концентрация добычи в Казахстане (38,6%) и Канаде (23,8%), а также зависимость от мощностей конверсии и обогащения.',
+                risk_note_uz = 'Qozogʻistonda (38,6%) va Kanadada (23,8%) qazib oliş hamda boyitiş quvvatlarining yuqori konsentratsiyasi.'
+            WHERE id = 'u'
+            """
+        )
 
         canonical_unit: Dict[str, str] = {}
         for r in conn.execute("SELECT id, base_unit FROM minerals").fetchall():
@@ -281,9 +311,91 @@ def ingest_all_real_datasets() -> Dict[str, int]:
                 iso2_map[r["iso2"].upper()] = r["iso3"]
 
         # ------------------------------------------------------------------
-        # 1. Clear stale trade & prepare USGS MCS 2026 ingestion (2024 & 2025)
+        # 1. Clear stale trade, CMA historical rows from stage_stats, and stale unmultiplied USGS 2025 rows
         # ------------------------------------------------------------------
         conn.execute("DELETE FROM trade_flows")
+        conn.execute("DELETE FROM stage_stats WHERE source LIKE '%CMA Historical%'")
+        conn.execute("DELETE FROM stage_stats WHERE source LIKE '%MCS 2025%'")
+
+        # ------------------------------------------------------------------
+        # 2a. Ingest 2023 Production & 2024 Reserves baseline from usgs_mcs2025_world.csv
+        #     with STRICT canonical unit multiplication BEFORE insertion (zero 1000x jumps!)
+        # ------------------------------------------------------------------
+        mcs25_csv = DATASETS_DIR / "usgs_mcs2025_world.csv"
+        if mcs25_csv.exists():
+            b25 = defaultdict(lambda: {"world": None, "rows": []})
+            with open(mcs25_csv, encoding="utf-8-sig") as f:
+                for row in csv.DictReader(f):
+                    comm = (row.get("COMMODITY") or "").strip().lower()
+                    mid = USGS_COMMODITY_MAP.get(comm)
+                    if not mid:
+                        continue
+                    country_raw = (row.get("COUNTRY") or "").strip()
+                    type_raw = (row.get("TYPE") or "").strip()
+                    src_unit = (row.get("UNIT_MEAS") or "metric tons").strip()
+                    is_proc = any(k in type_raw.lower() for k in ("refinery", "smelter", "plant capacity"))
+                    if comm in ("aluminum", "magnesium metal", "bismuth", "cadmium", "selenium", "tellurium", "arsenic", "silicon"):
+                        is_proc = True
+                    stage_prod = "processing" if is_proc else "mining"
+                    dst_unit = canonical_unit.get(mid, "t")
+                    mult = _unit_multiplier(src_unit, dst_unit)
+                    is_world = "world total" in country_raw.lower()
+                    iso3 = None if is_world else _resolve_iso3(country_raw, name_map)
+                    if not is_world and not iso3:
+                        continue
+
+                    for col_name, st_name, yr in (("PROD_2023", stage_prod, 2023), ("RESERVES_2024", "reserves", 2024)):
+                        raw_v = (row.get(col_name) or "").strip()
+                        if not raw_v:
+                            continue
+                        val, st, thr = parse_raw_value(raw_v)
+                        if st == "na":
+                            continue
+                        col_mult = mult
+                        # MCS 2025 World CSV reported Mo reserves and Ti concentrates in kt despite 'Metric tons' UNIT_MEAS
+                        if mid == "mo" and st_name == "reserves" and col_mult == 1.0:
+                            col_mult = 1000.0
+                        if mid == "ti" and stage_prod == "mining" and col_mult == 1.0:
+                            col_mult = 1000.0
+                        if val is not None:
+                            val = round(val * col_mult, 4)
+                        if thr is not None:
+                            thr = round(thr * col_mult, 4)
+                        bk = b25[(mid, st_name, yr)]
+                        if is_world:
+                            if val is not None:
+                                bk["world"] = max(bk["world"] or 0.0, val)
+                        else:
+                            bk["rows"].append({
+                                "iso3": iso3, "val": val, "status": st, "thr": thr,
+                                "raw": raw_v, "unit": dst_unit, "orig_unit": src_unit,
+                            })
+            for (mid, stage, yr), b in b25.items():
+                by_iso = {}
+                for r in b["rows"]:
+                    prev = by_iso.get(r["iso3"])
+                    if prev is None or (r["val"] or 0.0) > (prev["val"] or 0.0):
+                        by_iso[r["iso3"]] = r
+                dedup_rows = list(by_iso.values())
+                if not dedup_rows:
+                    continue
+                sum_vals = sum((r["val"] or 0.0) for r in dedup_rows if r["val"] is not None)
+                world_tot = max(b["world"] or 0.0, sum_vals) if (b["world"] or sum_vals > 0) else None
+                for r in dedup_rows:
+                    share = round(min(100.0, (r["val"] / world_tot) * 100.0), 2) if (r["val"] is not None and world_tot and world_tot > 0) else None
+                    conn.execute(
+                        """
+                        INSERT OR REPLACE INTO stage_stats
+                        (mineral_id, country_iso3, stage, year, value, unit, share_pct, status, threshold_value,
+                         original_value, original_unit, source, source_year, world_total, snapshot_version, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'USGS MCS 2025 (DOI: 10.5066/P13XCP3R)', 2025, ?, '2026.12', ?)
+                        """,
+                        (
+                            mid, r["iso3"], stage, yr, r["val"], r["unit"], share, r["status"],
+                            r["thr"], r["raw"], r["orig_unit"], world_tot, now,
+                        ),
+                    )
+                    counts["mcs2025_2023_rows"] += 1
 
         # ------------------------------------------------------------------
         # 2. Ingest USGS MCS 2026 (DOI: 10.5066/P1WKQ63T) with strict canonical unit conversion
@@ -412,10 +524,11 @@ def ingest_all_real_datasets() -> Dict[str, int]:
             conn.execute("UPDATE stage_stats SET unit=? WHERE mineral_id=? AND unit != ?", (dst, mid, dst))
 
         # ------------------------------------------------------------------
-        # 2b. Authentic World Nuclear Association Uranium (2022 & 2024 Data)
-        # Replaces outdated 2022 numbers mislabeled as 2025
+        # 2b. Authentic World Nuclear Association Uranium Mining (2022 & 2024 Data)
+        #     & OECD-NEA / IAEA Uranium Red Book Reserves (2021 Data)
         # ------------------------------------------------------------------
         conn.execute("DELETE FROM stage_stats WHERE mineral_id='u' AND stage='mining' AND year >= 2022")
+        conn.execute("DELETE FROM stage_stats WHERE mineral_id='u' AND stage='reserves'")
         wna_uranium = [
             (2024, 60213.0, "World Nuclear Association (2024 Data)", 2025, [
                 ("KAZ", 23270.0, "ok"), ("CAN", 14309.0, "ok"), ("NAM", 7333.0, "ok"),
@@ -438,6 +551,16 @@ def ingest_all_real_datasets() -> Dict[str, int]:
                     """,
                     (iso3, yr, v_u, round((v_u / w_tot) * 100.0, 2), st_u, src_u, src_y, w_tot, now),
                 )
+        for iso_r, val_r, sh_r in [("AUS", 1684000.0, 28.0), ("KAZ", 815000.0, 13.0), ("CAN", 589000.0, 10.0), ("UZB", 132000.0, 2.2)]:
+            conn.execute(
+                """
+                INSERT INTO stage_stats
+                (mineral_id, country_iso3, stage, year, value, unit, share_pct, status,
+                 source, source_year, world_total, snapshot_version, updated_at)
+                VALUES ('u', ?, 'reserves', 2021, ?, 't U', ?, 'ok', 'OECD-NEA / IAEA Uranium Red Book 2022 (2021 Data)', 2022, 6078500.0, '2026.12', ?)
+                """,
+                (iso_r, val_r, sh_r, now),
+            )
 
         # ------------------------------------------------------------------
         # 3. Ingest USGS MCS 2026 (2021-2025) + MCS 2025 fallback prices
@@ -463,19 +586,33 @@ def ingest_all_real_datasets() -> Dict[str, int]:
                     counts["usgs_prices"] += 1
 
         # ------------------------------------------------------------------
-        # 4. Ingest CMA historical multi-year share dynamics (2015, 2020, 2022)
-        # Keeps 2024/2025 clean from USGS MCS 2026; uses status='estimated'
+        # 4. Ingest CMA historical % shares (2015, 2020, 2022) into dedicated `historical_shares`
+        #    so `stage_stats` & CSV export contain ONLY verifiable quantitative records!
         # ------------------------------------------------------------------
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS historical_shares (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                mineral_id TEXT NOT NULL REFERENCES minerals(id) ON DELETE CASCADE,
+                country_iso3 TEXT NOT NULL REFERENCES countries(iso3) ON DELETE CASCADE,
+                stage TEXT NOT NULL CHECK(stage IN ('reserves', 'mining')),
+                year INTEGER NOT NULL,
+                share_pct REAL NOT NULL,
+                source TEXT NOT NULL DEFAULT 'CMA Historical / USGS',
+                UNIQUE(mineral_id, country_iso3, stage, year)
+            )
+            """
+        )
         hist_path = DATASETS_DIR / "cma_historical.json"
         if hist_path.exists():
             hdata = json.load(open(hist_path, encoding="utf-8"))
-            conn.execute("DELETE FROM stage_stats WHERE year=2025 AND value IS NULL")
+            conn.execute("DELETE FROM stage_stats WHERE value IS NULL AND status IN ('estimated', 'ok')")
+            conn.execute("DELETE FROM historical_shares")
             for stage_name, key in (("mining", "mined_years"), ("reserves", "reserves_years")):
                 for cma_mat, yrs_dict in hdata.get(key, {}).items():
                     mid = CMA_NAME_TO_MID.get(cma_mat)
                     if not mid:
                         continue
-                    dst_u = canonical_unit.get(mid, "t")
                     for yr_str, entries in yrs_dict.items():
                         yr = int(yr_str)
                         if yr not in (2015, 2020, 2022):
@@ -489,12 +626,11 @@ def ingest_all_real_datasets() -> Dict[str, int]:
                                 continue
                             conn.execute(
                                 """
-                                INSERT OR IGNORE INTO stage_stats
-                                (mineral_id, country_iso3, stage, year, value, unit, share_pct, status,
-                                 source, source_year, snapshot_version, updated_at)
-                                VALUES (?, ?, ?, ?, NULL, ?, ?, 'estimated', 'CMA Historical / USGS (share %)', ?, '2026.12', ?)
+                                INSERT OR IGNORE INTO historical_shares
+                                (mineral_id, country_iso3, stage, year, share_pct, source)
+                                VALUES (?, ?, ?, ?, ?, 'CMA Historical / USGS')
                                 """,
-                                (mid, iso3, stage_name, yr, dst_u, round(min(100.0, share_v), 2), yr, now),
+                                (mid, iso3, stage_name, yr, round(min(100.0, share_v), 2)),
                             )
                             counts["cma_hist_rows"] += 1
 
@@ -578,9 +714,11 @@ def ingest_all_real_datasets() -> Dict[str, int]:
                 )
                 counts["analytics_minerals"] += 1
 
-        # Fix stage_form on ALL hs_mapping entries cleanly (phosphate=ore, graphite=concentrate, met_coal=ore, sulfates=chemical)
+        # Fix stage_form on ALL hs_mapping entries cleanly & align HS 810520 to 'concentrate'
         for hr in conn.execute("SELECT id, hs_code, stage_form, description_en FROM hs_mapping").fetchall():
             fixed_sf = _classify_hs_stage_form(hr["hs_code"], hr["stage_form"] or "", hr["description_en"] or "")
+            if hr["hs_code"] == "810520":
+                fixed_sf = "concentrate"
             if fixed_sf != hr["stage_form"]:
                 conn.execute("UPDATE hs_mapping SET stage_form=? WHERE id=?", (fixed_sf, hr["id"]))
 
@@ -686,7 +824,9 @@ def ingest_all_real_datasets() -> Dict[str, int]:
                 d_en = item["description_en"]
                 d_ru = ""
                 d_uz = ""
+                sdate = item["start_date"]
                 if item["country_iso3"] == "UZB" and "5286" in d_en:
+                    sdate = "15/12/2017"
                     d_ru = "Указ Президента Республики Узбекистан № УП-5286 от 15.12.2017 · Экспорт редких и критических металлов требует решения Президента или Правительства РУз."
                     d_uz = "Özbekiston Respublikasi Prezidentining PF-5286-son Farmoni (15.12.2017) · Eksport Prezident yoki Hukumat qarori bilan amalga oşiriladi."
                 conn.execute(
@@ -698,7 +838,7 @@ def ingest_all_real_datasets() -> Dict[str, int]:
                     """,
                     (
                         item["id"], item["country_iso3"], item["mineral_id"], item["type"],
-                        item["start_date"], d_en, d_ru, d_uz, item["source_url"],
+                        sdate, d_en, d_ru, d_uz, item["source_url"],
                         item["hs_code"], item.get("rate_note", ""), item.get("legislation", ""), item.get("year", 2024),
                     ),
                 )
@@ -736,12 +876,28 @@ def ingest_all_real_datasets() -> Dict[str, int]:
 
 
 def ensure_real_datasets() -> Dict[str, object]:
-    """Idempotent fast guard for app startup: ingests real datasets only if MCS 2026 / Mirror / UZB URLs missing."""
+    """Idempotent fast guard for app startup: ensures MCS 2026, historical_shares, and FAOLEX CA URLs exist."""
     with db_session() as conn:
+        has_hist_tbl = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='historical_shares'").fetchone()
+        if not has_hist_tbl:
+            return ingest_all_real_datasets()
         mcs26_cnt = conn.execute("SELECT COUNT(*) FROM stage_stats WHERE source LIKE '%MCS 2026%'").fetchone()[0]
-        mirror_cnt = conn.execute("SELECT COUNT(*) FROM trade_flows WHERE source LIKE '%Comtrade Mirror%'").fetchone()[0]
-        demo_cnt = conn.execute("SELECT COUNT(*) FROM trade_flows WHERE source LIKE '%demo%'").fetchone()[0]
-        bad_url_cnt = conn.execute("SELECT COUNT(*) FROM critical_list WHERE source_url IN ('https://gov.uz/', 'https://tj/', 'https://tm/')").fetchone()[0]
-    if mcs26_cnt > 500 and mirror_cnt > 50 and demo_cnt == 0 and bad_url_cnt == 0:
-        return {"status": "already_loaded", "mcs2026_rows": mcs26_cnt, "mirror_flows": mirror_cnt}
+        hist_cnt = conn.execute("SELECT COUNT(*) FROM historical_shares").fetchone()[0]
+        cma_in_stage = conn.execute("SELECT COUNT(*) FROM stage_stats WHERE source LIKE '%CMA Historical%'").fetchone()[0]
+        bad_url_cnt = conn.execute("SELECT COUNT(*) FROM critical_list WHERE source_url IN ('https://gov.uz/', 'https://tj/', 'https://tm/', 'https://cbd.minjust.gov.kg/', 'https://mmk.tj/', 'https://minjust.gov.tm/')").fetchone()[0]
+        hs_810520 = conn.execute("SELECT stage_form FROM hs_mapping WHERE mineral_id='co' AND hs_code='810520'").fetchone()
+        u_bad = conn.execute("SELECT COUNT(*) FROM stage_stats WHERE mineral_id='u' AND year=2025").fetchone()[0]
+        co_pr = conn.execute("SELECT source FROM prices WHERE mineral_id='co' ORDER BY date DESC LIMIT 1").fetchone()
+    if (
+        mcs26_cnt > 500
+        and hist_cnt > 100
+        and cma_in_stage == 0
+        and bad_url_cnt == 0
+        and hs_810520
+        and hs_810520["stage_form"] == "concentrate"
+        and u_bad == 0
+        and co_pr
+        and "MCS 2026" in co_pr["source"]
+    ):
+        return {"status": "already_loaded", "mcs2026_rows": mcs26_cnt, "hist_shares": hist_cnt}
     return ingest_all_real_datasets()

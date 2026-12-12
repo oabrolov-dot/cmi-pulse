@@ -57,7 +57,7 @@
   "countries_dir": "Mamlakatlar",
   "supply_chain_4_stages": "Taʼminot zanjiri · 4 bosqiç",
   "source_label": "Manba",
-  "price_5y": "Narx (5 yil, USD/t)",
+  "price_5y": "Narx dinamikasi (5 yil)",
   "exporter": "Eksportçi",
   "importer": "Importçi",
   "hs_code": "HS kodi",
@@ -182,5 +182,9 @@
   "type_licence": "Eksport litsenziyasi",
   "type_export_duty": "Eksport boji",
   "type_quota": "Eksport kvotasi",
-  "type_prohibition": "Eksport taqiqi"
+  "type_prohibition": "Eksport taqiqi",
+  "type_ban": "Eksport taqiqi",
+  "type_tax": "Eksport boji",
+  "oecd_abbr": "OECD",
+  "source_quote_tag": "OECD asl matni"
 }

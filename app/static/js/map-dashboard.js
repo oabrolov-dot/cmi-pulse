@@ -153,11 +153,13 @@
           paint: { "line-color": window._isLightTheme() ? "#8B867A" : "#34465E", "line-width": 0.9 },
         });
 
-        // Hover highlight & instant country tooltip
+        // Hover highlight & instant country tooltip (suppressed while click popup is open)
+        let activeClickPopup = null;
         const hoverPopup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 12 });
         const labelProp = lang === "ru" ? "NAME_RU" : "NAME";
         map.on("mousemove", "countries-fill", (e) => {
           map.getCanvas().style.cursor = "pointer";
+          if (activeClickPopup && activeClickPopup.isOpen()) return;
           const props = e.features[0].properties || {};
           const iso3 = props.ISO_A3 !== "-99" ? props.ISO_A3 : props.ADM0_A3;
           const cName = props[labelProp] || props.NAME || props.ADMIN || iso3;
@@ -208,6 +210,7 @@
         });
 
         map.on("click", "countries-fill", (e) => {
+          hoverPopup.remove();
           const props = e.features[0].properties || {};
           const iso3 = props.ISO_A3 || props.ADM0_A3 || props.iso_a3;
           if (!iso3 || iso3 === "-99") return;
@@ -219,7 +222,7 @@
           const mLabel = (window._mineralNamesMap || {})[state.mineral] || state.mineral.toUpperCase();
           const stageLabel = i18n[state.stage] || state.stage;
           const stYear = st ? st.year : state.year;
-          new maplibregl.Popup()
+          activeClickPopup = new maplibregl.Popup()
             .setLngLat(e.lngLat)
             .setHTML(`
               <div class="label-mono" style="color:var(--text-secondary)"><span class="notranslate" translate="no">${iso3}</span> · ${mLabel} · ${stageLabel} ${stYear}</div>
@@ -385,10 +388,17 @@
     window._lastStatsMap = byIso;
 
     const legendMeta = document.getElementById("legendMeta");
+    const legAn = document.getElementById("legendAnalyzeWrap");
+    const legEx = document.getElementById("legendExploreWrap");
+    const isAn = state.mode === "analyze";
+    if (legAn) legAn.style.display = isAn ? "block" : "none";
+    if (legEx) legEx.style.display = isAn ? "none" : "flex";
     if (legendMeta) {
       const mLabel = (window._mineralNamesMap || {})[state.mineral] || state.mineral.toUpperCase();
       const stageLabel = i18n[state.stage] || state.stage;
-      legendMeta.textContent = `${stageLabel} · ${mLabel} · ${stData.year} · % · ${stData.source}`;
+      legendMeta.textContent = isAn
+        ? `${stageLabel} · ${mLabel} · ${stData.year} (%)`
+        : `${i18n.explore || "Explore"} · ${mLabel}`;
     }
 
     const sumBody = document.getElementById("mineralSummaryBody");

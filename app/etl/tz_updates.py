@@ -57,18 +57,7 @@ NEW_MINERALS = [
 ]
 
 NEW_STAGE_STATS = [
-    # Uranium (WNA / USGS)
-    ("u", "KAZ", "mining", 2025, 21112, "t U", 43.0, "WNA / Kazatomprom"),
-    ("u", "CAN", "mining", 2025, 11000, "t U", 15.0, "WNA / Cameco"),
-    ("u", "NAM", "mining", 2025, 7000, "t U", 11.0, "WNA"),
-    ("u", "AUS", "mining", 2025, 4600, "t U", 8.0, "WNA"),
-    ("u", "UZB", "mining", 2025, 3500, "t U", 6.0, "WNA / Navoiyuran"),
-    ("u", "RUS", "mining", 2025, 2700, "t U", 5.0, "WNA"),
-    ("u", "AUS", "reserves", 2025, 1684000, "t U", 28.0, "NEA-IAEA Red Book"),
-    ("u", "KAZ", "reserves", 2025, 815000, "t U", 13.0, "NEA-IAEA Red Book"),
-    ("u", "CAN", "reserves", 2025, 589000, "t U", 10.0, "NEA-IAEA Red Book"),
-    ("u", "UZB", "reserves", 2025, 132000, "t U", 2.2, "NEA-IAEA Red Book"),
-    # Lead (USGS MCS 2025)
+    # Lead (USGS MCS 2025 fallback prior to MCS 2026 override)
     ("pb", "CHN", "mining", 2025, 1900000, "t", 42.2, "USGS MCS 2025"),
     ("pb", "AUS", "mining", 2025, 440000, "t", 9.8, "USGS MCS 2025"),
     ("pb", "USA", "mining", 2025, 280000, "t", 6.2, "USGS MCS 2025"),
@@ -299,18 +288,8 @@ def apply_tz_updates() -> None:
             "UPDATE trade_flows SET source = 'UN Comtrade (demo/est. · HS6)' WHERE source = 'UN Comtrade'"
         )
 
-        # 8. DATA-07: Enrich price units & sources with exact product, grade, and market
-        price_meta = {
-            "li": ("USD/t (Li2CO3 99.5%, CIF Asia)", "Benchmark / Fastmarkets (est.)"),
-            "co": ("USD/t (Co metal 99.8%, LME)", "LME / Fastmarkets (est.)"),
-            "cu": ("USD/t (Grade A cathode, LME)", "LME Official Settlement"),
-            "ni": ("USD/t (Class 1 Ni, LME)", "LME Official Settlement"),
-            "ree": ("USD/t (NdPr oxide 99%, EXW China)", "Asian Metal / Argus (est.)"),
-            "graphite": ("USD/t (Flake 94% C -100 mesh, FOB China)", "Benchmark Mineral Intelligence (est.)"),
-            "u": ("USD/lb (U3O8 spot, UxC)", "UxC / Cameco (est.)"),
-        }
-        for mid, (p_unit, p_src) in price_meta.items():
-            conn.execute("UPDATE prices SET unit = ?, source = ? WHERE mineral_id = ?", (p_unit, p_src, mid))
+        # 8. DATA-07: Only fill missing units on legacy seed prices; preserve verified USGS MCS 2026 prices
+        conn.execute("UPDATE prices SET unit = 'USD/t' WHERE (unit IS NULL OR unit = '')")
 
         # 9. FEAT-07: Additional Central Asia registry deposits & facilities (no duplicate Sautbay)
         conn.execute("DELETE FROM deposits WHERE id = 'dep-uzb-sautbay'")

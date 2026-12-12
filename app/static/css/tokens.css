@@ -27,13 +27,19 @@
   --success: #4CC38A;
   --info: #3B82F6;
 
-  /* Mineral categories (data-viz only) */
-  --min-battery: #22D3EE;
-  --min-ree: #A78BFA;
-  --min-base: #F97316;
-  --min-tech: #FACC15;
-  --min-pgm: #E5E7EB;
-  --min-alloy: #F472B6;
+  /* Mineral categories (data-viz only — >= 5:1 on #17181C) */
+  --min-battery: #67E8F9;
+  --min-ree: #C4B5FD;
+  --min-base: #FDBA74;
+  --min-tech: #FDE047;
+  --min-pgm: #F3F4F6;
+  --min-alloy: #F9A8D4;
+
+  --cmp-0: #2DD4BF;
+  --cmp-1: #C4B5FD;
+  --cmp-2: #FBBF24;
+  --cmp-3: #67E8F9;
+  --cmp-4: #F9A8D4;
 
   /* Statuses & Compare */
   --status-withheld: repeating-linear-gradient(
@@ -115,13 +121,19 @@
   --success: #16A34A;
   --info: #2563EB;
 
-  /* Light-Mode Mineral Category Badges (>= 4.5:1 contrast on light paper) */
+  /* Light-Mode Mineral Category Badges (>= 5.3:1 contrast on #FFFFFF) */
   --min-battery: #0E7490;
-  --min-ree: #6D28D9;
-  --min-base: #C2410C;
-  --min-tech: #A16207;
-  --min-pgm: #4B5563;
-  --min-alloy: #BE185D;
+  --min-ree: #5B21B6;
+  --min-base: #9A3412;
+  --min-tech: #854D0E;
+  --min-pgm: #374151;
+  --min-alloy: #9D174D;
+
+  --cmp-0: #0F766E;
+  --cmp-1: #5B21B6;
+  --cmp-2: #92400E;
+  --cmp-3: #0E7490;
+  --cmp-4: #9D174D;
 
   --status-withheld: repeating-linear-gradient(
     45deg,

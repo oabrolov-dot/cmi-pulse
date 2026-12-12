@@ -417,18 +417,28 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   align-items: center;
   justify-content: center;
 }
-.cat-battery { background: rgba(34,211,238,0.16); color: var(--min-battery); border: 1px solid var(--min-battery); }
-.cat-ree { background: rgba(167,139,250,0.16); color: var(--min-ree); border: 1px solid var(--min-ree); }
-.cat-base { background: rgba(249,115,22,0.16); color: var(--min-base); border: 1px solid var(--min-base); }
-.cat-tech { background: rgba(250,204,21,0.16); color: var(--min-tech); border: 1px solid var(--min-tech); }
-.cat-pgm { background: rgba(229,231,235,0.16); color: var(--min-pgm); border: 1px solid var(--min-pgm); }
-.cat-alloy { background: rgba(244,114,182,0.16); color: var(--min-alloy); border: 1px solid var(--min-alloy); }
-[data-theme="light"] .cat-battery { background: rgba(14,116,144,0.10); }
-[data-theme="light"] .cat-ree { background: rgba(109,40,217,0.10); }
-[data-theme="light"] .cat-base { background: rgba(194,65,12,0.10); }
-[data-theme="light"] .cat-tech { background: rgba(161,98,7,0.10); }
-[data-theme="light"] .cat-pgm { background: rgba(75,85,99,0.10); }
-[data-theme="light"] .cat-alloy { background: rgba(190,24,93,0.10); }
+.cat-battery { background: rgba(103,232,249,0.10); color: var(--min-battery); border: 1px solid var(--min-battery); }
+.cat-ree { background: rgba(196,181,253,0.10); color: var(--min-ree); border: 1px solid var(--min-ree); }
+.cat-base { background: rgba(253,186,116,0.10); color: var(--min-base); border: 1px solid var(--min-base); }
+.cat-tech { background: rgba(253,224,71,0.10); color: var(--min-tech); border: 1px solid var(--min-tech); }
+.cat-pgm { background: rgba(243,244,246,0.10); color: var(--min-pgm); border: 1px solid var(--min-pgm); }
+.cat-alloy { background: rgba(249,168,212,0.10); color: var(--min-alloy); border: 1px solid var(--min-alloy); }
+[data-theme="light"] .cat-battery,
+[data-theme="light"] .cat-ree,
+[data-theme="light"] .cat-base,
+[data-theme="light"] .cat-tech,
+[data-theme="light"] .cat-pgm,
+[data-theme="light"] .cat-alloy { background: #FFFFFF; }
+.cmp-color-0 { color: var(--cmp-0); }
+.cmp-color-1 { color: var(--cmp-1); }
+.cmp-color-2 { color: var(--cmp-2); }
+.cmp-color-3 { color: var(--cmp-3); }
+.cmp-color-4 { color: var(--cmp-4); }
+.cmp-border-0 { border-left: 3px solid var(--cmp-0); }
+.cmp-border-1 { border-left: 3px solid var(--cmp-1); }
+.cmp-border-2 { border-left: 3px solid var(--cmp-2); }
+.cmp-border-3 { border-left: 3px solid var(--cmp-3); }
+.cmp-border-4 { border-left: 3px solid var(--cmp-4); }
 
 /* Right Layers Sidebar (340px) — positioned cleanly below dock inside map-shell */
 .layers-sidebar {

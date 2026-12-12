@@ -57,8 +57,8 @@
     <!-- Summary KPIs for 2-5 selected countries -->
     <div class="kpi-grid">
       {% for mc in mcountries %}
-      <div class="kpi-card" style="border-left:3px solid {{ palette[loop.index0 % 5] }};">
-        <div class="label-mono" style="color:{{ palette[loop.index0 % 5] }}">#{{ loop.index }} · {{ mc.iso3 }}</div>
+      <div class="kpi-card cmp-border-{{ loop.index0 % 5 }}">
+        <div class="label-mono cmp-color-{{ loop.index0 % 5 }}">#{{ loop.index }} · {{ mc.iso3 }}</div>
         <div class="kpi-val" style="font-size:20px;"><a href="{{ prefix }}/country/{{ mc.iso3 }}" style="color:inherit;">{{ mc.name }}</a></div>
       </div>
       {% endfor %}
@@ -130,7 +130,7 @@
             <tr>
               <th>{{ t.mineral_col }}</th><th>{{ t.stage_col }}</th>
               {% for mc in mcountries %}
-                <th style="color:{{ palette[loop.index0 % 5] }}">{{ mc.name }} (<span class="notranslate" translate="no">{{ mc.iso3 }}</span>) · {{ t.share_label }}</th>
+                <th class="cmp-color-{{ loop.index0 % 5 }}">{{ mc.name }} (<span class="notranslate" translate="no">{{ mc.iso3 }}</span>) · {{ t.share_label }}</th>
               {% endfor %}
               {% if mcountries | length == 2 %}<th>{{ t.diff_pp }}</th>{% endif %}
             </tr>
@@ -306,7 +306,9 @@
   const cmpRows = {{ compare_data.rows | tojson }};
   const nameA = "{{ compare_data.country_a.name }}";
   const nameB = "{{ compare_data.country_b.name }}";
-  const cmpPalette = ["#2DD4BF", "#A78BFA", "#F5A524", "#22D3EE", "#F472B6"];
+  const cmpPalette = document.documentElement.getAttribute("data-theme") === "light"
+    ? ["#0F766E", "#5B21B6", "#92400E", "#0E7490", "#9D174D"]
+    : ["#2DD4BF", "#C4B5FD", "#FBBF24", "#67E8F9", "#F9A8D4"];
 
   document.addEventListener("DOMContentLoaded", () => {
     // Compare mode tab toggle

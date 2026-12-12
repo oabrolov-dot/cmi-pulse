@@ -181,21 +181,27 @@
 
 <!-- Legend (240px) -->
 <div class="legend-box">
-  <div class="label-mono" id="legendMeta" style="color:var(--text-secondary);">{{ t.mining }} · Li · 2025 · % · USGS</div>
-  <div class="legend-scale">
-    <span style="background:var(--choro-1)"></span>
-    <span style="background:var(--choro-2)"></span>
-    <span style="background:var(--choro-3)"></span>
-    <span style="background:var(--choro-4)"></span>
-    <span style="background:var(--choro-5)"></span>
-    <span style="background:var(--choro-6)"></span>
+  <div class="label-mono" id="legendMeta" style="color:var(--text-secondary); white-space:normal; word-break:break-word;">{{ t.mining }} · Li · 2025</div>
+  <div id="legendAnalyzeWrap" style="display:none;">
+    <div class="legend-scale">
+      <span style="background:var(--choro-1)"></span>
+      <span style="background:var(--choro-2)"></span>
+      <span style="background:var(--choro-3)"></span>
+      <span style="background:var(--choro-4)"></span>
+      <span style="background:var(--choro-5)"></span>
+      <span style="background:var(--choro-6)"></span>
+    </div>
+    <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--text-muted);" class="mono">
+      <span>&lt;1%</span><span>15%</span><span>50%+</span>
+    </div>
+    <div style="display:flex; gap:8px; margin-top:6px; align-items:center;">
+      <span class="status-withheld">{{ t.withheld_label }}</span>
+      <span class="status-na">{{ t.na }}</span>
+    </div>
   </div>
-  <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--text-muted);" class="mono">
-    <span>&lt;1%</span><span>15%</span><span>50%+</span>
-  </div>
-  <div style="display:flex; gap:8px; margin-top:6px; align-items:center;">
-    <span class="status-withheld">{{ t.withheld_label }}</span>
-    <span class="status-na">{{ t.na }}</span>
+  <div id="legendExploreWrap" style="display:flex; gap:10px; flex-wrap:wrap; margin-top:6px; font-size:11px; color:var(--text-secondary);">
+    <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:9px;height:9px;border-radius:50%;background:#22D3EE;display:inline-block;"></span> {{ t.deposits_layer }}</span>
+    <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:9px;height:9px;border-radius:50%;background:#F5A524;display:inline-block;"></span> {{ t.facilities_layer }}</span>
   </div>
 </div>
 
@@ -318,7 +324,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/map-dashboard.js?v=20261212"></script>
+<script src="/static/js/map-dashboard.js?v=20261212_2"></script>
 <script>
   const homeCmpRows = {{ home_compare.rows | tojson }};
   document.addEventListener("DOMContentLoaded", () => {

@@ -57,7 +57,7 @@
   "countries_dir": "Страны",
   "supply_chain_4_stages": "Цепочка поставок · 4 этапа",
   "source_label": "Источник",
-  "price_5y": "Цена (5 лет, USD/т)",
+  "price_5y": "Динамика цен (5 лет)",
   "exporter": "Экспортёр",
   "importer": "Импортёр",
   "hs_code": "Код HS",
@@ -182,5 +182,9 @@
   "type_licence": "Лицензирование экспорта",
   "type_export_duty": "Экспортная пошлина",
   "type_quota": "Экспортная квота",
-  "type_prohibition": "Запрет экспорта"
+  "type_prohibition": "Запрет экспорта",
+  "type_ban": "Запрет экспорта",
+  "type_tax": "Экспортная пошлина",
+  "oecd_abbr": "ОЭСР",
+  "source_quote_tag": "Цитата ОЭСР"
 }

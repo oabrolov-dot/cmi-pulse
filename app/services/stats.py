@@ -247,8 +247,8 @@ def get_choropleth_stats(mineral_id: str, stage: str = "mining", year: Optional[
         # Проверка: если Withheld у крупной страны (например США, Китай, Австралия, ДРК)
         top_producers = {"USA", "CHN", "AUS", "COD", "CHL", "IDN", "RUS", "ZAF"}
         withheld_top3 = any(i["status"] == "withheld" and i["country_iso3"] in top_producers for i in items)
-        src = items[0]["source"] if items else "USGS MCS"
-        unit = items[0]["unit"] if items else "t"
+        src = items[0]["source"] if items else ("WNA / OECD-NEA" if mineral_id == "u" else "")
+        unit = items[0]["unit"] if items else ""
         return {
             "mineral_id": mineral_id,
             "stage": stage,
@@ -302,7 +302,35 @@ def get_mineral_profile(slug: str, lang: str = "ru", year: Optional[int] = None)
                 (mid, trade_year),
             ).fetchall()
 
-        prices = [dict(r) for r in conn.execute("SELECT * FROM prices WHERE mineral_id = ? ORDER BY date", (mid,)).fetchall()]
+        price_unit_map_ru = {
+            "dollars per metric ton": "долл./т",
+            "dollars per pound": "долл./фунт",
+            "cents per pound": "центов/фунт",
+            "dollars per kilogram": "долл./кг",
+            "dollars per gram": "долл./г",
+            "dollars per troy ounce": "долл./тр. унц.",
+            "dollars per ton": "долл./короткая т",
+            "dollars per dry metric ton unit": "долл./м.т.е.",
+        }
+        price_unit_map_uz = {
+            "dollars per metric ton": "USD/t",
+            "dollars per pound": "USD/funt",
+            "cents per pound": "sent/funt",
+            "dollars per kilogram": "USD/kg",
+            "dollars per gram": "USD/g",
+            "dollars per troy ounce": "USD/tr. unsiya",
+            "dollars per ton": "USD/qisqa t",
+            "dollars per dry metric ton unit": "USD/d.m.t.u.",
+        }
+        prices = []
+        for r in conn.execute("SELECT * FROM prices WHERE mineral_id = ? ORDER BY date", (mid,)).fetchall():
+            pd = dict(r)
+            pu = pd.get("unit") or ""
+            if dl == "ru":
+                pd["unit"] = price_unit_map_ru.get(pu, pu.replace("USD/t", "долл./т"))
+            elif dl == "uz":
+                pd["unit"] = price_unit_map_uz.get(pu, pu)
+            prices.append(pd)
         restr_rows = conn.execute(
             """
             SELECT r.*, c.name_en AS c_en, c.name_ru AS c_ru, c.name_uz AS c_uz
@@ -468,7 +496,7 @@ def get_mineral_profile(slug: str, lang: str = "ru", year: Optional[int] = None)
                 })
         buyer_dependencies.sort(key=lambda x: x["dependency_pct"], reverse=True)
 
-        # Историческая динамика по годам (2015-2025): доля % и объём
+        # Историческая динамика по годам (2015-2025): доля % (historical_shares + stage_stats) и объём (stage_stats)
         hist_rows = conn.execute(
             """
             SELECT s.year, s.country_iso3, s.share_pct, s.value, c.name_en, c.name_ru, c.name_uz
@@ -479,6 +507,7 @@ def get_mineral_profile(slug: str, lang: str = "ru", year: Optional[int] = None)
             """,
             (mid,),
         ).fetchall()
+        seen_hist = {(r["year"], r["country_iso3"]) for r in hist_rows}
         history = [
             {
                 "year": r["year"],
@@ -489,6 +518,26 @@ def get_mineral_profile(slug: str, lang: str = "ru", year: Optional[int] = None)
             }
             for r in hist_rows
         ]
+        cma_h = conn.execute(
+            """
+            SELECT h.year, h.country_iso3, h.share_pct, c.name_en, c.name_ru, c.name_uz
+            FROM historical_shares h
+            JOIN countries c ON c.iso3 = h.country_iso3
+            WHERE h.mineral_id = ? AND h.stage = 'mining'
+            ORDER BY h.year ASC, h.share_pct DESC
+            """,
+            (mid,),
+        ).fetchall()
+        for r in cma_h:
+            if (r["year"], r["country_iso3"]) not in seen_hist:
+                history.append({
+                    "year": r["year"],
+                    "iso3": r["country_iso3"],
+                    "country_name": tr_text(r[name_col], lang),
+                    "share_pct": r["share_pct"],
+                    "value": None,
+                })
+        history.sort(key=lambda x: (x["year"], -(x["share_pct"] or 0.0)))
 
         # FEAT-08: Composite Supply Risk Index (0-100)
         hhi_m = hhi_mining["score"] if hhi_mining else 0.0

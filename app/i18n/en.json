@@ -57,7 +57,7 @@
   "countries_dir": "Countries",
   "supply_chain_4_stages": "Supply Chain · 4 Stages",
   "source_label": "Source",
-  "price_5y": "Price (5Y, USD/t)",
+  "price_5y": "Price Trend (5Y)",
   "exporter": "Exporter",
   "importer": "Importer",
   "hs_code": "HS Code",
@@ -182,5 +182,9 @@
   "type_licence": "Export licence",
   "type_export_duty": "Export duty",
   "type_quota": "Export quota",
-  "type_prohibition": "Export ban"
+  "type_prohibition": "Export ban",
+  "type_ban": "Export ban",
+  "type_tax": "Export tax",
+  "oecd_abbr": "OECD",
+  "source_quote_tag": "OECD primary record"
 }

@@ -210,6 +210,18 @@ CREATE TABLE IF NOT EXISTS trade_flows (
     UNIQUE(mineral_id, reporter_iso3, partner_iso3, hs_code, year, flow)
 );
 
+-- Исторические % доли по годам (CMA / USGS, только для временных графиков)
+CREATE TABLE IF NOT EXISTS historical_shares (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    mineral_id TEXT NOT NULL REFERENCES minerals(id) ON DELETE CASCADE,
+    country_iso3 TEXT NOT NULL REFERENCES countries(iso3) ON DELETE CASCADE,
+    stage TEXT NOT NULL CHECK(stage IN ('reserves', 'mining')),
+    year INTEGER NOT NULL,
+    share_pct REAL NOT NULL,
+    source TEXT NOT NULL DEFAULT 'CMA Historical / USGS',
+    UNIQUE(mineral_id, country_iso3, stage, year)
+);
+
 -- Цены
 CREATE TABLE IF NOT EXISTS prices (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

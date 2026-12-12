@@ -205,11 +205,28 @@ def test_all_264_mineral_urls_and_mcs2026_integrity():
         u_mix = conn.execute("SELECT mineral_id, COUNT(DISTINCT unit) as c FROM stage_stats GROUP BY mineral_id HAVING c > 1").fetchall()
         assert not u_mix, f"Mixed units found: {[dict(x) for x in u_mix]}"
         # Zero CA stub URLs
-        stubs = conn.execute("SELECT id, source_url FROM critical_list WHERE source_url IN ('https://gov.uz/', 'https://gov.kz/', 'https://gov.kg/', 'https://tj/', 'https://tm/')").fetchall()
+        stubs = conn.execute("SELECT id, source_url FROM critical_list WHERE source_url IN ('https://gov.uz/', 'https://gov.kz/', 'https://gov.kg/', 'https://tj/', 'https://tm/', 'https://cbd.minjust.gov.kg/', 'https://mmk.tj/', 'https://minjust.gov.tm/')").fetchall()
         assert not stubs, f"Stub URLs still present: {[dict(x) for x in stubs]}"
-        # No duplicate Sautbay deposit
+        # Zero CMA Historical volume-less rows in stage_stats / CSV export
+        cma_null = conn.execute("SELECT COUNT(*) FROM stage_stats WHERE source LIKE '%CMA Historical%'").fetchone()[0]
+        assert cma_null == 0
+        # Zero >=100x unit jumps within same (mineral_id, stage, country_iso3) time series
+        srows = conn.execute("SELECT mineral_id, stage, country_iso3, year, value FROM stage_stats WHERE value IS NOT NULL AND value > 0 ORDER BY mineral_id, stage, country_iso3, year").fetchall()
+        by_k = {}
+        for r in srows:
+            by_k.setdefault((r["mineral_id"], r["stage"], r["country_iso3"]), []).append(r["value"])
+        for k, vals in by_k.items():
+            for i in range(1, len(vals)):
+                assert max(vals[i] / vals[i - 1], vals[i - 1] / vals[i]) < 100, f"Unit jump on {k}: {vals}"
+        # HS 810520 consistency & Uranium Red Book year
+        hs_co = conn.execute("SELECT stage_form FROM hs_mapping WHERE mineral_id='co' AND hs_code='810520'").fetchone()
+        assert hs_co and hs_co["stage_form"] == "concentrate"
+        u_res = conn.execute("SELECT MAX(year) FROM stage_stats WHERE mineral_id='u' AND stage='reserves'").fetchone()[0]
+        assert u_res == 2021
+        # No duplicate Sautbay deposit & enriched Uzbekistan profile
         saut = conn.execute("SELECT id FROM deposits WHERE country_iso3='UZB' AND name LIKE '%Sautbay%'").fetchall()
         assert len(saut) == 1
+        assert conn.execute("SELECT COUNT(*) FROM deposits WHERE country_iso3='UZB'").fetchone()[0] >= 6
 
     for prefix in ("", "/ru", "/uz", "/uz-cyrl"):
         for slug in slugs:

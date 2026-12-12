@@ -92,7 +92,7 @@
         <div class="kpi-val" style="color:{{ 'var(--warning)' if profile.restricted_supply_pct > 25 else 'var(--text-primary)' }}">
           {{ ("%.1f"|format(profile.restricted_supply_pct)) }}%
         </div>
-        <div class="label-mono" style="font-size:11px; color:var(--text-muted);">{{ profile.restrictions | length }} OECD (2023–2025)</div>
+        <div class="label-mono" style="font-size:11px; color:var(--text-muted);">{{ profile.restrictions | length }} {{ t.oecd_abbr }} (2023–2025)</div>
       </div>
     </div>
 
@@ -110,7 +110,7 @@
           {% endif %}
           {% if st_key == 'resources' and not valid_items %}
             <div style="color:var(--text-muted); font-size:12px;">
-              {% if lang == 'ru' %}USGS не публикует ресурсы по странам для этого минерала{% elif lang == 'uz' %}USGS bu mineral böyiça mamlakatlar kesimida resurslarni eʼlon qilmaydi{% elif lang == 'uz-cyrl' %}USGS бу минерал бўйича мамлакатлар кесимида ресурсларни эълон қилмайди{% else %}USGS does not publish country-level resources for this mineral{% endif %}
+              {% if lang == 'ru' %}Страновые данные по ресурсам не опубликованы в открытом виде{% elif lang == 'uz' %}Mamlakatlar kesimida resurs maʼlumotlari eʼlon qilinmagan{% elif lang == 'uz-cyrl' %}Мамлакатлар кесимида ресурс маълумотлари эълон қилинмаган{% else %}Country-level resource estimates are not published for this mineral{% endif %}
             </div>
           {% else %}
             {% for item in st_data['items'][:6] %}
@@ -130,7 +130,7 @@
               <div style="color:var(--text-muted); font-size:12px;">{{ t.na }}</div>
             {% endfor %}
           {% endif %}
-          <div style="font-size:11px; color:var(--text-muted); margin-top:8px;">{{ t.source_label }}: {{ st_data.source }} ({{ st_data.unit }})</div>
+          {% if st_data.source %}<div style="font-size:11px; color:var(--text-muted); margin-top:8px;">{{ t.source_label }}: {{ st_data.source }}{% if st_data.unit %} ({{ st_data.unit }}){% endif %}</div>{% endif %}
         </div>
         {% endfor %}
       </div>
@@ -266,13 +266,18 @@
             {% for r in profile.restrictions %}
             <tr>
               <td><a href="{{ prefix }}/country/{{ r.country_iso3 }}">{{ r.country_name }} ({{ r.country_iso3 }})</a></td>
-              <td class="label-mono">{{ r.type }}</td>
+              <td class="label-mono">{{ t['type_' ~ r.type] or r.type }}</td>
               <td class="mono notranslate" translate="no">{{ r.hs_code or '—' }}</td>
               <td class="mono">{{ r.year or r.start_date }}</td>
               <td style="font-size:12px; color:var(--text-secondary);">
-                {{ r.rate_note or r.description_en }}
+                {% set loc_desc = r['description_' ~ ('uz' if lang == 'uz-cyrl' else lang)] %}
+                {% if loc_desc %}
+                  {{ loc_desc }}
+                {% else %}
+                  <span class="chip" style="font-size:10px; margin-right:4px;">{{ t.source_quote_tag }}</span>{{ r.rate_note or r.description_en }}
+                {% endif %}
                 {% if r.legislation %}<div style="font-size:11px; color:var(--text-muted);">{{ r.legislation }}</div>{% endif %}
-                {% if r.source_url %}<a href="{{ r.source_url }}" target="_blank" rel="noopener" style="font-size:11px;">↗ OECD / Law</a>{% endif %}
+                {% if r.source_url %}<a href="{{ r.source_url }}" target="_blank" rel="noopener" style="font-size:11px;">↗ {{ t.oecd_abbr }}</a>{% endif %}
               </td>
             </tr>
             {% endfor %}

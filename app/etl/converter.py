@@ -62,6 +62,8 @@ def parse_raw_value(raw_val: object) -> Tuple[Optional[float], str, Optional[flo
             return 0.0, "zero", None
         return float(raw_val), "ok", None
     s = str(raw_val).strip()
+    if s in ("—", "–", "-"):
+        return 0.0, "zero", None
     if not s or s.upper() in ("NA", "N/A", "--", "NONE", "NULL"):
         return None, "na", None
     if s.upper() == "W" or s.lower() == "withheld":
