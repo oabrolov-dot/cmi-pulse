@@ -175,5 +175,12 @@
   "add_country_btn": "+ Mamlakat",
   "sub_low": "Past",
   "sub_moderate": "Örtaça",
-  "sub_high": "Yuqori"
+  "sub_high": "Yuqori",
+  "description_col": "Tavsif",
+  "type_smelter": "Metallurgiya zavodi",
+  "type_refinery": "Qayta işlaş zavodi",
+  "type_licence": "Eksport litsenziyasi",
+  "type_export_duty": "Eksport boji",
+  "type_quota": "Eksport kvotasi",
+  "type_prohibition": "Eksport taqiqi"
 }

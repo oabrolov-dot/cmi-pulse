@@ -4,7 +4,7 @@
 <main class="page-container">
   <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
     <div>
-      <div class="label-mono" style="color:var(--accent)"><span class="notranslate" translate="no">{{ c.iso3 }}</span> · {{ c.region }}</div>
+      <div class="label-mono" style="color:var(--accent)"><span class="notranslate" translate="no">{{ c.iso3 }}</span> · {{ c.region_label or c.region }}</div>
       <h1 style="margin:4px 0 0; font-size:28px;">{{ c.name }}</h1>
     </div>
     <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
@@ -148,13 +148,13 @@
       {% for f in profile.facilities %}
         <div style="padding:8px 0; border-bottom:1px solid var(--border-subtle);">
           <div style="font-weight:600;">{{ f.name }}</div>
-          <div style="font-size:12px; color:var(--text-secondary);">{{ f.type }} · {% if f.capacity %}{{ "{:,.0f}".format(f.capacity) }} {{ f.unit }}{% else %}{{ t.capacity_undisclosed }}{% endif %}</div>
+          <div style="font-size:12px; color:var(--text-secondary);">{{ t['type_' ~ f.type] or f.type }} · {% if f.capacity %}{{ "{:,.0f}".format(f.capacity) }} {{ f.unit }}{% else %}{{ t.capacity_undisclosed }}{% endif %}</div>
         </div>
       {% endfor %}
       {% for r in profile.restrictions %}
         <div style="padding:8px 0; border-bottom:1px solid var(--border-subtle); color:var(--warning);">
-          <div class="label-mono">{{ r.type }} · {{ r.start_date }}</div>
-          <div style="font-size:12px;">{{ r['description_' ~ ('uz' if lang == 'uz-cyrl' else lang)] or r.description_en }}</div>
+          <div class="label-mono">{{ t['type_' ~ r.type] or r.type }} · {{ r.start_date }}{% if r.hs_code %} · HS {{ r.hs_code }}{% endif %}</div>
+          <div style="font-size:12px;">{{ r['description_' ~ ('uz' if lang == 'uz-cyrl' else lang)] or r.legislation or r.description_en }}</div>
         </div>
       {% endfor %}
       {% if not profile.facilities and not profile.restrictions %}

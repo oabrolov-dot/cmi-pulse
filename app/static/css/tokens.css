@@ -14,7 +14,7 @@
 
   --text-primary: #EDEDED;
   --text-secondary: #A1A1A6;
-  --text-muted: #787880;
+  --text-muted: #8E8E96;
 
   /* Single Brand Accent */
   --accent: #2DD4BF;
@@ -103,7 +103,7 @@
 
   --text-primary: #171717;
   --text-secondary: #525252;
-  --text-muted: #737373;
+  --text-muted: #5F5F66;
 
   /* Accessible Mineral Teal on Light Paper (>= 4.5:1) */
   --accent: #0F766E;
@@ -114,6 +114,14 @@
   --critical: #DC2626;
   --success: #16A34A;
   --info: #2563EB;
+
+  /* Light-Mode Mineral Category Badges (>= 4.5:1 contrast on light paper) */
+  --min-battery: #0E7490;
+  --min-ree: #6D28D9;
+  --min-base: #C2410C;
+  --min-tech: #A16207;
+  --min-pgm: #4B5563;
+  --min-alloy: #BE185D;
 
   --status-withheld: repeating-linear-gradient(
     45deg,
@@ -126,11 +134,11 @@
   --compare-a: #0F766E;
   --compare-b: #6D28D9;
 
-  --choro-1: #D9EFEA;
-  --choro-2: #B2DFD6;
-  --choro-3: #7CC5B8;
-  --choro-4: #43A496;
-  --choro-5: #1B8A7E;
+  --choro-1: #CCFBF1;
+  --choro-2: #99F6E4;
+  --choro-3: #5EEAD4;
+  --choro-4: #14B8A6;
+  --choro-5: #0D9488;
   --choro-6: #0F766E;
 
   --map-ocean: #EAE8E1;

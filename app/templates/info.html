@@ -48,7 +48,7 @@
     <h2 style="margin-top:0; font-size:20px;">{% if lang == 'ru' %}Маппинг кодов HS → форма продукта{% elif lang == 'uz' %}HS kodlari → mahsulot shakli{% else %}HS Code Mapping{% endif %}</h2>
     <div class="table-scroll">
       <table class="data-table">
-        <thead><tr><th>{{ t.mineral_col }}</th><th>{{ t.hs_code }}</th><th>{{ t.form }}</th><th>Description</th></tr></thead>
+        <thead><tr><th>{{ t.mineral_col }}</th><th>{{ t.hs_code }}</th><th>{{ t.form }}</th><th>{{ t.description_col }}</th></tr></thead>
         <tbody>
           {% for hm in hs_mappings %}
           <tr>

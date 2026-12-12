@@ -175,5 +175,12 @@
   "add_country_btn": "+ Country",
   "sub_low": "Low",
   "sub_moderate": "Moderate",
-  "sub_high": "High"
+  "sub_high": "High",
+  "description_col": "Description",
+  "type_smelter": "Smelter",
+  "type_refinery": "Refinery",
+  "type_licence": "Export licence",
+  "type_export_duty": "Export duty",
+  "type_quota": "Export quota",
+  "type_prohibition": "Export ban"
 }

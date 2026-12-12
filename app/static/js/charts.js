@@ -1,66 +1,79 @@
 /* Apache ECharts helpers with Dual-Mode CMI tokens */
 window.getChartTheme = function () {
   const s = getComputedStyle(document.documentElement);
+  const isLight = document.documentElement.getAttribute("data-theme") === "light";
   return {
-    bgElevated: s.getPropertyValue("--bg-elevated").trim() || "#202227",
-    borderStrong: s.getPropertyValue("--border-strong").trim() || "rgba(237,237,237,0.16)",
-    borderSubtle: s.getPropertyValue("--border-subtle").trim() || "rgba(237,237,237,0.08)",
-    textPrimary: s.getPropertyValue("--text-primary").trim() || "#EDEDED",
-    textSecondary: s.getPropertyValue("--text-secondary").trim() || "#A1A1A6",
-    accent: s.getPropertyValue("--accent").trim() || "#2DD4BF",
+    isLight,
+    bgElevated: s.getPropertyValue("--bg-elevated").trim() || (isLight ? "#ECEAE4" : "#202227"),
+    borderStrong: s.getPropertyValue("--border-strong").trim() || (isLight ? "rgba(23,23,23,0.18)" : "rgba(237,237,237,0.16)"),
+    borderSubtle: s.getPropertyValue("--border-subtle").trim() || (isLight ? "rgba(23,23,23,0.08)" : "rgba(237,237,237,0.08)"),
+    textPrimary: s.getPropertyValue("--text-primary").trim() || (isLight ? "#171717" : "#EDEDED"),
+    textSecondary: s.getPropertyValue("--text-secondary").trim() || (isLight ? "#525252" : "#A1A1A6"),
+    accent: s.getPropertyValue("--accent").trim() || (isLight ? "#0F766E" : "#2DD4BF"),
   };
 };
+
+window._cmiChartRenders = window._cmiChartRenders || [];
+if (!window._cmiThemeHooked) {
+  window._cmiThemeHooked = true;
+  window.addEventListener("cmi:themechange", () => {
+    window._cmiChartRenders.forEach((fn) => {
+      try { fn(); } catch (_) {}
+    });
+  });
+}
 
 window.renderBarChart = function (domId, items, unit, colorHex) {
   const el = document.getElementById(domId);
   if (!el || !window.echarts) return;
-  const th = window.getChartTheme();
-  const chart = echarts.init(el);
-  const top = items.filter((i) => i.status !== "withheld" && i.status !== "na").slice(0, 10).reverse();
-  chart.setOption({
-    backgroundColor: "transparent",
-    tooltip: {
-      trigger: "axis",
-      backgroundColor: th.bgElevated,
-      borderColor: th.borderStrong,
-      textStyle: { color: th.textPrimary, fontFamily: "JetBrains Mono", fontSize: 12 },
-    },
-    grid: { left: 100, right: 24, top: 12, bottom: 28 },
-    xAxis: {
-      type: "value",
-      axisLabel: { color: th.textSecondary, fontSize: 11, formatter: "{value}%" },
-      splitLine: { lineStyle: { color: th.borderSubtle } },
-    },
-    yAxis: {
-      type: "category",
-      data: top.map((i) => i.country_name || i.country_iso3),
-      axisLabel: { color: th.textPrimary, fontSize: 12 },
-      axisLine: { lineStyle: { color: th.borderSubtle } },
-    },
-    series: [{
-      type: "bar",
-      data: top.map((i) => i.share_pct || 0),
-      itemStyle: { color: colorHex || th.accent, borderRadius: [0, 4, 4, 0] },
-      barWidth: 16,
-    }],
-  });
-  window.addEventListener("resize", () => chart.resize());
-  return chart;
+  const draw = () => {
+    const th = window.getChartTheme();
+    const chart = echarts.getInstanceByDom(el) || echarts.init(el);
+    const barColor = (colorHex === "#2DD4BF" && th.isLight) ? "#0F766E" : ((colorHex === "#A78BFA" && th.isLight) ? "#6D28D9" : (colorHex || th.accent));
+    const top = items.filter((i) => i.status !== "withheld" && i.status !== "na").slice(0, 10).reverse();
+    chart.setOption({
+      backgroundColor: "transparent",
+      tooltip: {
+        trigger: "axis",
+        backgroundColor: th.bgElevated,
+        borderColor: th.borderStrong,
+        textStyle: { color: th.textPrimary, fontFamily: "JetBrains Mono", fontSize: 12 },
+      },
+      grid: { left: 120, right: 24, top: 12, bottom: 28 },
+      xAxis: {
+        type: "value",
+        axisLabel: { color: th.textSecondary, fontSize: 11, formatter: "{value}%" },
+        splitLine: { lineStyle: { color: th.borderSubtle } },
+      },
+      yAxis: {
+        type: "category",
+        data: top.map((i) => i.country_name || i.country_iso3),
+        axisLabel: { color: th.textPrimary, fontSize: 12, fontWeight: 500 },
+        axisLine: { lineStyle: { color: th.borderSubtle } },
+      },
+      series: [{
+        type: "bar",
+        data: top.map((i) => i.share_pct || 0),
+        itemStyle: { color: barColor, borderRadius: [0, 4, 4, 0] },
+        barWidth: 16,
+      }],
+    }, true);
+    return chart;
+  };
+  const ch = draw();
+  window._cmiChartRenders.push(draw);
+  window.addEventListener("resize", () => ch.resize());
+  return ch;
 };
 
 window.renderPriceChart = function (domId, prices) {
   const el = document.getElementById(domId);
   if (!el || !window.echarts) return;
-  const th = window.getChartTheme();
-  const chart = echarts.init(el);
-  chart.setOption({
-    backgroundColor: "transparent",
-    tooltip: {
-      trigger: "axis",
-      backgroundColor: th.bgElevated,
-      borderColor: th.borderStrong,
-      textStyle: { color: th.textPrimary, fontFamily: "JetBrains Mono", fontSize: 12 },
-    },
+  const draw = () => {
+    const th = window.getChartTheme();
+    const chart = echarts.getInstanceByDom(el) || echarts.init(el);
+    chart.setOption({
+      backgroundColor: "transparent",
       tooltip: {
         trigger: "axis",
         backgroundColor: th.bgElevated,
@@ -89,11 +102,15 @@ window.renderPriceChart = function (domId, prices) {
         data: prices.map((p) => [parseInt(p.date.slice(0, 4), 10), p.value]),
         lineStyle: { color: th.accent, width: 2.5 },
         itemStyle: { color: th.accent },
-        areaStyle: { color: "rgba(45, 212, 191, 0.10)" },
+        areaStyle: { color: th.isLight ? "rgba(15, 118, 110, 0.12)" : "rgba(45, 212, 191, 0.10)" },
       }],
-    });
-  window.addEventListener("resize", () => chart.resize());
-  return chart;
+    }, true);
+    return chart;
+  };
+  const ch = draw();
+  window._cmiChartRenders.push(draw);
+  window.addEventListener("resize", () => ch.resize());
+  return ch;
 };
 
 window.renderCountryTreemap = function (domId, stats, prefix) {
@@ -198,28 +215,30 @@ window.renderCompareTreemaps = function (domA, domB, rows, nameA, nameB, stageFi
   function drawOne(domId, sideKey, fallbackColor) {
     const el = document.getElementById(domId);
     if (!el || !window.echarts) return;
-    const chart = echarts.init(el);
+    const th = window.getChartTheme();
+    const chart = echarts.getInstanceByDom(el) || echarts.init(el);
+    const col = (fallbackColor === "#2DD4BF" && th.isLight) ? "#0F766E" : ((fallbackColor === "#A78BFA" && th.isLight) ? "#6D28D9" : fallbackColor);
     const data = (rows || [])
       .filter((r) => r.stage === stageFilter && r[sideKey] && r[sideKey].share_pct > 0)
       .map((r) => ({
         name: `${r.mineral_name} (${r.mineral_symbol})`,
         value: r[sideKey].share_pct,
-        itemStyle: { color: fallbackColor, borderColor: "#0A0E14", borderWidth: 2 },
+        itemStyle: { color: col, borderColor: th.bgElevated, borderWidth: 2 },
       }));
     chart.setOption({
       backgroundColor: "transparent",
       tooltip: {
-        backgroundColor: "#1A2332",
-        borderColor: "#34465E",
-        textStyle: { color: "#E6EDF5", fontFamily: "JetBrains Mono", fontSize: 12 },
+        backgroundColor: th.bgElevated,
+        borderColor: th.borderStrong,
+        textStyle: { color: th.textPrimary, fontFamily: "JetBrains Mono", fontSize: 12 },
         formatter: (p) => `${p.name}: <strong>${p.value}%</strong>`,
       },
       series: [{
         type: "treemap",
         roam: false,
         breadcrumb: { show: false },
-        label: { show: true, color: "#0A0E14", fontWeight: 600, formatter: (p) => `${p.name}\n${p.value}%` },
-        data: data.length ? data : [{ name: "No data", value: 1, itemStyle: { color: "#1A2332" } }],
+        label: { show: true, color: "#FFFFFF", fontWeight: 600, formatter: (p) => `${p.name}\n${p.value}%` },
+        data: data.length ? data : [{ name: "No data", value: 1, itemStyle: { color: th.bgElevated } }],
       }],
     });
     window.addEventListener("resize", () => chart.resize());
@@ -244,9 +263,9 @@ window.renderButterflyChart = function (domId, rows, nameA, nameB, stageFilter =
     tooltip: {
       trigger: "axis",
       axisPointer: { type: "shadow" },
-      backgroundColor: "#1A2332",
-      borderColor: "#34465E",
-      textStyle: { color: "#E6EDF5", fontFamily: "JetBrains Mono", fontSize: 12 },
+      backgroundColor: th.bgElevated,
+      borderColor: th.borderStrong,
+      textStyle: { color: th.textPrimary, fontFamily: "JetBrains Mono", fontSize: 12 },
       formatter: (params) => {
         if (!params.length) return "";
         const title = params[0].axisValue;
@@ -372,14 +391,14 @@ window.renderTradeHeatmap = function (domId, matrix) {
       min: 0,
       max: maxVal,
       show: false,
-      inRange: { color: ["#131C26", "#0E7490", "#2DD4BF"] },
+      inRange: { color: th.isLight ? ["#F3F4F6", "#5EEAD4", "#0F766E"] : ["#131C26", "#0E7490", "#2DD4BF"] },
     },
     series: [{
       type: "heatmap",
       data: matrix.cells,
       label: {
         show: true,
-        color: "#EDEDED",
+        color: th.isLight ? "#111827" : "#EDEDED",
         fontSize: 10,
         fontFamily: "JetBrains Mono",
         formatter: (p) => {

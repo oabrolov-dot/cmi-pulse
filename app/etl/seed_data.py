@@ -642,11 +642,11 @@ def seed_all(force: bool = False) -> None:
             ("eu-crm-2024", "eu", "", "EU Critical Raw Materials Act 2024", "Критическое сырьё ЕС (CRMA 2024)", "YI muhim xomashyo roʻyxati 2024", 2024, "https://rmis.jrc.ec.europa.eu/"),
             ("eu-srm-2024", "eu", "", "EU Strategic Raw Materials 2024", "Стратегическое сырьё ЕС (SRM 2024)", "YI strategik xomashyo 2024", 2024, "https://rmis.jrc.ec.europa.eu/"),
             ("iea-2025", "iea", "", "IEA Critical Minerals Focus 2025", "Фокус-список МЭА (IEA 2025)", "XEA (IEA) roʻyxati 2025", 2025, "https://www.iea.org/"),
-            ("ca-uzb-2025", "ca", "UZB", "Uzbekistan Critical Minerals List", "Перечень КВМ Узбекистана", "Özbekiston muhim minerallari", 2025, "https://gov.uz/"),
-            ("ca-kaz-2025", "ca", "KAZ", "Kazakhstan Critical Minerals List", "Перечень КВМ Казахстана", "Qozogʻiston muhim minerallari", 2025, "https://gov.kz/"),
-            ("ca-kgz-2025", "ca", "KGZ", "Kyrgyzstan Strategic Minerals", "Стратегические минералы Кыргызстана", "Qirgʻiziston strategik minerallari", 2025, "https://gov.kg/"),
-            ("ca-tjk-2025", "ca", "TJK", "Tajikistan Strategic Minerals", "Стратегические минералы Таджикистана", "Tojikiston strategik minerallari", 2025, "https://tj/"),
-            ("ca-tkm-2025", "ca", "TKM", "Turkmenistan Mineral Priorities", "Приоритетное сырьё Туркменистана", "Turkmaniston mineral ustuvorliklari", 2025, "https://tm/"),
+            ("ca-uzb-2025", "ca", "UZB", "Uzbekistan Critical Minerals List", "Перечень КВМ Узбекистана", "Özbekiston muhim minerallari", 2025, "https://lex.uz/docs/7222471"),
+            ("ca-kaz-2025", "ca", "KAZ", "Kazakhstan Critical Minerals List", "Перечень КВМ Казахстана", "Qozogʻiston muhim minerallari", 2025, "https://adilet.zan.kz/rus/docs/P2300001221"),
+            ("ca-kgz-2025", "ca", "KGZ", "Kyrgyzstan Strategic Minerals", "Стратегические минералы Кыргызстана", "Qirgʻiziston strategik minerallari", 2025, "https://cbd.minjust.gov.kg/"),
+            ("ca-tjk-2025", "ca", "TJK", "Tajikistan Strategic Minerals", "Стратегические минералы Таджикистана", "Tojikiston strategik minerallari", 2025, "https://mmk.tj/"),
+            ("ca-tkm-2025", "ca", "TKM", "Turkmenistan Mineral Priorities", "Приоритетное сырьё Туркменистана", "Turkmaniston mineral ustuvorliklari", 2025, "https://minjust.gov.tm/"),
         ]
         for lid, issuer, ciso, ten, tru, tuz, yr, url in lists:
             conn.execute(

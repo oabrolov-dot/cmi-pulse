@@ -423,6 +423,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .cat-tech { background: rgba(250,204,21,0.16); color: var(--min-tech); border: 1px solid var(--min-tech); }
 .cat-pgm { background: rgba(229,231,235,0.16); color: var(--min-pgm); border: 1px solid var(--min-pgm); }
 .cat-alloy { background: rgba(244,114,182,0.16); color: var(--min-alloy); border: 1px solid var(--min-alloy); }
+[data-theme="light"] .cat-battery { background: rgba(14,116,144,0.10); }
+[data-theme="light"] .cat-ree { background: rgba(109,40,217,0.10); }
+[data-theme="light"] .cat-base { background: rgba(194,65,12,0.10); }
+[data-theme="light"] .cat-tech { background: rgba(161,98,7,0.10); }
+[data-theme="light"] .cat-pgm { background: rgba(75,85,99,0.10); }
+[data-theme="light"] .cat-alloy { background: rgba(190,24,93,0.10); }
 
 /* Right Layers Sidebar (340px) — positioned cleanly below dock inside map-shell */
 .layers-sidebar {
@@ -450,6 +456,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   right: 16px;
   z-index: var(--z-sidebar);
   display: none;
+  background: var(--bg-surface);
+  backdrop-filter: blur(12px);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-popup);
 }
 .layers-sidebar.collapsed + .layers-reopen-btn {
   display: inline-flex;

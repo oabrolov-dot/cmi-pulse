@@ -71,6 +71,7 @@
   }
 
   function initMap() {
+    const isLightInit = document.documentElement.getAttribute("data-theme") === "light";
     const darkStyle = {
       version: 8,
       glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
@@ -83,7 +84,7 @@
         },
       },
       layers: [
-        { id: "bg-ocean", type: "background", paint: { "background-color": "#0A0E14" } },
+        { id: "bg-ocean", type: "background", paint: { "background-color": isLightInit ? "#EDEBE4" : "#0A0E14" } },
         { id: "bg-sat", type: "raster", source: "esri", layout: { visibility: "none" } },
       ],
     };
@@ -109,7 +110,7 @@
       if (el) el.textContent = `${e.lngLat.lat.toFixed(2)}, ${e.lngLat.lng.toFixed(2)} · Z${map.getZoom().toFixed(1)}`;
     });
 
-    const POLITICAL_FILL_EXPR = [
+    const POLITICAL_DARK_EXPR = [
       "match",
       ["coalesce", ["get", "MAPCOLOR7"], 1],
       1, "#14202E",
@@ -120,7 +121,19 @@
       6, "#1E2534",
       "#152232",
     ];
-    window._POLITICAL_FILL_EXPR = POLITICAL_FILL_EXPR;
+    const POLITICAL_LIGHT_EXPR = [
+      "match",
+      ["coalesce", ["get", "MAPCOLOR7"], 1],
+      1, "#DFE5EC",
+      2, "#D6DFE9",
+      3, "#DAE5E3",
+      4, "#E2E0EC",
+      5, "#D9E4E8",
+      6, "#E4E2DC",
+      "#DDE3EA",
+    ];
+    window._isLightTheme = () => document.documentElement.getAttribute("data-theme") === "light";
+    window._getPoliticalExpr = () => (window._isLightTheme() ? POLITICAL_LIGHT_EXPR : POLITICAL_DARK_EXPR);
 
     map.on("load", async () => {
       try {
@@ -131,13 +144,13 @@
           id: "countries-fill",
           type: "fill",
           source: "countries-src",
-          paint: { "fill-color": POLITICAL_FILL_EXPR, "fill-opacity": 0.95 },
+          paint: { "fill-color": window._getPoliticalExpr(), "fill-opacity": 0.95 },
         });
         map.addLayer({
           id: "countries-outline",
           type: "line",
           source: "countries-src",
-          paint: { "line-color": "#34465E", "line-width": 0.9 },
+          paint: { "line-color": window._isLightTheme() ? "#8B867A" : "#34465E", "line-width": 0.9 },
         });
 
         // Hover highlight & instant country tooltip
@@ -188,8 +201,8 @@
             "text-allow-overlap": false,
           },
           paint: {
-            "text-color": "#8B9BB0",
-            "text-halo-color": "#0A0E14",
+            "text-color": window._isLightTheme() ? "#374151" : "#8B9BB0",
+            "text-halo-color": window._isLightTheme() ? "#F6F5F2" : "#0A0E14",
             "text-halo-width": 1.2,
           },
         });
@@ -340,11 +353,11 @@
     const others = filtered.filter((m) => !m.is_popular);
     let html = "";
     if (popular.length) {
-      html += `<div class="label-mono" style="padding:8px 12px 4px; color:var(--accent); background:rgba(10,14,20,0.6);">${i18n.group_popular || "Popular"} (${popular.length})</div>`;
+      html += `<div class="label-mono" style="padding:8px 12px 4px; color:var(--accent); background:var(--bg-elevated);">${i18n.group_popular || "Popular"} (${popular.length})</div>`;
       html += popular.map(renderRow).join("");
     }
     if (others.length) {
-      html += `<div class="label-mono" style="padding:10px 12px 4px; color:var(--text-muted); background:rgba(10,14,20,0.6); border-top:1px solid var(--border-subtle);">${i18n.group_other || "Other"} (${others.length})</div>`;
+      html += `<div class="label-mono" style="padding:10px 12px 4px; color:var(--text-muted); background:var(--bg-elevated); border-top:1px solid var(--border-subtle);">${i18n.group_other || "Other"} (${others.length})</div>`;
       html += others.map(renderRow).join("");
     }
     box.innerHTML = html;
@@ -402,7 +415,7 @@
                 <span class="mono">${fmtUsd(f.value_usd || 0)}</span>
               </div>
             `).join("")}
-            <div style="font-size:10px; color:var(--text-muted); margin-top:6px;">${i18n.source_label || "Source"}: UN Comtrade · 2024</div>
+            <div style="font-size:10px; color:var(--text-muted); margin-top:6px;">${i18n.source_label || "Source"}: ${flows[0]?.source || "UN Comtrade / BACI"} · ${trData2.year || state.year}</div>
           `;
         }
       } else {
@@ -457,6 +470,7 @@
     };
     map.getSource("facilities-src")?.setData(facGeo);
 
+    const isLight = window._isLightTheme ? window._isLightTheme() : false;
     const choroActive = state.mode === "analyze";
     if (map.getLayer("countries-fill")) {
       if (choroActive) {
@@ -464,26 +478,28 @@
         let matchPairs = 0;
         Object.entries(byIso).forEach(([iso, item]) => {
           if (item.status === "withheld") {
-            expr.push(iso, "#5A6B80");
+            expr.push(iso, isLight ? "#9CA3AF" : "#5A6B80");
             matchPairs++;
           } else if (item.share_pct !== null && item.share_pct !== undefined) {
             const p = item.share_pct;
-            const col = p >= 50 ? "#2DD4BF" : p >= 30 ? "#24B0AC" : p >= 15 ? "#1E8A93" : p >= 5 ? "#186674" : p >= 1 ? "#134656" : "#0F2A3A";
+            const col = isLight
+              ? (p >= 50 ? "#0F766E" : p >= 30 ? "#0D9488" : p >= 15 ? "#14B8A6" : p >= 5 ? "#2DD4BF" : p >= 1 ? "#5EEAD4" : "#99F6E4")
+              : (p >= 50 ? "#2DD4BF" : p >= 30 ? "#24B0AC" : p >= 15 ? "#1E8A93" : p >= 5 ? "#186674" : p >= 1 ? "#134656" : "#0F2A3A");
             expr.push(iso, col);
             matchPairs++;
           }
         });
         if (matchPairs > 0) {
-          expr.push("#0A0E14");
+          expr.push(isLight ? "#E2DED3" : "#0A0E14");
           map.setPaintProperty("countries-fill", "fill-color", expr);
-          map.setPaintProperty("countries-fill", "fill-opacity", 0.78);
+          map.setPaintProperty("countries-fill", "fill-opacity", 0.85);
         } else {
           // No data for this mineral/stage -> reset map cleanly instead of keeping previous mineral!
-          map.setPaintProperty("countries-fill", "fill-color", window._POLITICAL_FILL_EXPR || "#152232");
+          map.setPaintProperty("countries-fill", "fill-color", window._getPoliticalExpr());
           map.setPaintProperty("countries-fill", "fill-opacity", 0.95);
         }
       } else {
-        map.setPaintProperty("countries-fill", "fill-color", window._POLITICAL_FILL_EXPR || "#152232");
+        map.setPaintProperty("countries-fill", "fill-color", window._getPoliticalExpr());
         map.setPaintProperty("countries-fill", "fill-opacity", 0.95);
       }
     }
@@ -859,5 +875,18 @@
     bindUI();
     refreshMineralsList();
     initMap();
+    window.addEventListener("cmi:themechange", () => {
+      if (!map || !map.isStyleLoaded()) return;
+      const isLight = window._isLightTheme();
+      map.setPaintProperty("bg-ocean", "background-color", isLight ? "#EDEBE4" : "#0A0E14");
+      if (map.getLayer("countries-outline")) {
+        map.setPaintProperty("countries-outline", "line-color", isLight ? "#8B867A" : "#34465E");
+      }
+      if (map.getLayer("country-labels")) {
+        map.setPaintProperty("country-labels", "text-color", isLight ? "#374151" : "#8B9BB0");
+        map.setPaintProperty("country-labels", "text-halo-color", isLight ? "#F6F5F2" : "#0A0E14");
+      }
+      refreshData();
+    });
   });
 })();

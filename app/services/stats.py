@@ -616,7 +616,39 @@ def get_country_profile(iso3: str, lang: str = "ru", lists: str = "", mode: str 
 
         deposits = [dict(r) for r in conn.execute("SELECT * FROM deposits WHERE country_iso3 = ?", (c["iso3"],)).fetchall()]
         facilities = [dict(r) for r in conn.execute("SELECT * FROM facilities WHERE country_iso3 = ?", (c["iso3"],)).fetchall()]
-        restrictions = [dict(r) for r in conn.execute("SELECT * FROM restrictions WHERE country_iso3 = ?", (c["iso3"],)).fetchall()]
+        restrictions_raw = [dict(r) for r in conn.execute("SELECT * FROM restrictions WHERE country_iso3 = ?", (c["iso3"],)).fetchall()]
+        seen_restr = {}
+        restrictions = []
+        for rr in restrictions_raw:
+            rkey = (rr.get("type"), rr.get("hs_code") or "", rr.get("legislation") or rr.get("description_en"))
+            if rkey not in seen_restr:
+                seen_restr[rkey] = rr
+                restrictions.append(rr)
+
+        unit_localized_facilities = []
+        for f in facilities:
+            fc = dict(f)
+            u = fc.get("unit") or ""
+            if dl == "ru":
+                u = u.replace("/yr", "/год").replace("t ", "т ")
+            elif dl == "uz":
+                u = u.replace("/yr", "/yil")
+            fc["unit"] = u
+            unit_localized_facilities.append(fc)
+
+        for d in deposits:
+            u = d.get("unit") or ""
+            if dl == "ru":
+                u = u.replace("/yr", "/год").replace("t ", "т ")
+            elif dl == "uz":
+                u = u.replace("/yr", "/yil")
+            d["unit"] = u
+
+        reg_labels = {
+            "en": {"Central Asia": "Central Asia", "EU": "EU", "North America": "North America", "South America": "South America", "Asia": "Asia", "Europe": "Europe", "Africa": "Africa", "Sub-Saharan Africa": "Sub-Saharan Africa", "North Africa": "North Africa", "Eurasia": "Eurasia", "Middle East": "Middle East", "Oceania": "Oceania"},
+            "ru": {"Central Asia": "Центральная Азия", "EU": "ЕС", "North America": "Северная Америка", "South America": "Южная Америка", "Asia": "Азия", "Europe": "Европа", "Africa": "Африка", "Sub-Saharan Africa": "Африка южнее Сахары", "North Africa": "Северная Африка", "Eurasia": "Евразия", "Middle East": "Ближний Восток", "Oceania": "Океания"},
+            "uz": {"Central Asia": "Markaziy Osiyo", "EU": "YI", "North America": "Şimoliy Amerika", "South America": "Janubiy Amerika", "Asia": "Osiyo", "Europe": "Yevropa", "Africa": "Afrika", "Sub-Saharan Africa": "Sahroi Kabir janubi", "North Africa": "Şimoliy Afrika", "Eurasia": "Yevroosiyo", "Middle East": "Yaqin Şarq", "Oceania": "Okeaniya"},
+        }[dl]
 
         # BUG-06: Потенциал переработки ("Следующий передел"): различаем 0 и NA (None)
         by_min: Dict[str, Dict[str, Any]] = {}
@@ -648,6 +680,7 @@ def get_country_profile(iso3: str, lang: str = "ru", lists: str = "", mode: str 
                 "iso2": c["iso2"],
                 "name": tr_text(c[name_col], lang),
                 "region": c["region"],
+                "region_label": tr_text(reg_labels.get(c["region"], c["region"]), lang),
                 "is_ca": bool(c["is_ca"]),
                 "lat": c["lat"],
                 "lon": c["lon"],
@@ -666,7 +699,7 @@ def get_country_profile(iso3: str, lang: str = "ru", lists: str = "", mode: str 
                 for r in trade_rows
             ],
             "deposits": deposits,
-            "facilities": facilities,
+            "facilities": unit_localized_facilities,
             "restrictions": restrictions,
         }
 

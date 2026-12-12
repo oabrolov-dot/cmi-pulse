@@ -34,10 +34,12 @@ def test_trade_filters_by_selected_year_and_hs_mapping():
     assert prof_2015["trade"]["trade_year"] == 2015
     assert all(f["year"] == 2015 for f in prof_2015["trade"]["flows"])
 
-    # DATA-02: DRC cobalt primary export mapped to 282200 (chemical/hydroxide), not 260500 ore
+    # DATA-02: DRC cobalt 2024 intermediate export mapped to 282200 chemical; 2025 mirror import COD->CHN (810520) present
+    prof_co24 = get_mineral_profile("cobalt", lang="ru", year=2024)
+    cod_flows24 = [f for f in prof_co24["trade"]["flows"] if f["reporter_iso3"] == "COD"]
+    assert cod_flows24 and any(f["hs_code"] in ("282200", "810520") and f["stage_form"] == "chemical" for f in cod_flows24)
     prof_co = get_mineral_profile("cobalt", lang="ru")
-    cod_flows = [f for f in prof_co["trade"]["flows"] if f["reporter_iso3"] == "COD"]
-    assert cod_flows and any(f["hs_code"] == "282200" and f["stage_form"] == "chemical" for f in cod_flows)
+    assert any(f["reporter_iso3"] == "COD" and f["partner_iso3"] == "CHN" and f["value_usd"] > 1e9 for f in prof_co["trade"]["flows"])
 
 
 def test_processing_minerals_not_marked_no_data():
@@ -192,4 +194,48 @@ def test_real_open_datasets_and_peer_analytics():
     r_min_html = client.get("/ru/compare?tab=minerals&m1=lithium&m2=cobalt")
     assert r_min_html.status_code == 200
     assert "Литий" in r_min_html.text and "Кобальт" in r_min_html.text
+
+
+def test_all_264_mineral_urls_and_mcs2026_integrity():
+    # Automated URL sweep: ALL 66 minerals x 4 languages must return HTTP 200 (zero 500s)
+    with db_session() as conn:
+        slugs = [r["slug"] for r in conn.execute("SELECT slug FROM minerals ORDER BY id").fetchall()]
+        assert len(slugs) >= 66
+        # Zero unit mismatches across all minerals
+        u_mix = conn.execute("SELECT mineral_id, COUNT(DISTINCT unit) as c FROM stage_stats GROUP BY mineral_id HAVING c > 1").fetchall()
+        assert not u_mix, f"Mixed units found: {[dict(x) for x in u_mix]}"
+        # Zero CA stub URLs
+        stubs = conn.execute("SELECT id, source_url FROM critical_list WHERE source_url IN ('https://gov.uz/', 'https://gov.kz/', 'https://gov.kg/', 'https://tj/', 'https://tm/')").fetchall()
+        assert not stubs, f"Stub URLs still present: {[dict(x) for x in stubs]}"
+        # No duplicate Sautbay deposit
+        saut = conn.execute("SELECT id FROM deposits WHERE country_iso3='UZB' AND name LIKE '%Sautbay%'").fetchall()
+        assert len(saut) == 1
+
+    for prefix in ("", "/ru", "/uz", "/uz-cyrl"):
+        for slug in slugs:
+            r = client.get(f"{prefix}/mineral/{slug}")
+            assert r.status_code == 200, f"Status {r.status_code} on {prefix}/mineral/{slug}"
+
+    # Verify USGS MCS 2026 true 2025 Lithium ranking (AUS 1st, CHN 2nd, CHL 3rd) & 37M t reserves
+    li = get_mineral_profile("lithium", lang="ru")
+    top3_li = [x["country_iso3"] for x in li["stages"]["mining"]["items"][:3]]
+    assert top3_li == ["AUS", "CHN", "CHL"]
+    assert li["stages"]["reserves"]["items"][0]["world_total"] == 37000000.0
+
+    # Verify USGS MCS 2026 Cobalt 2025 (DRC ~74%, Indonesia ~14%) & Buyer Simulator COD->CHN
+    co = get_mineral_profile("cobalt", lang="ru")
+    assert co["stages"]["mining"]["items"][0]["country_iso3"] == "COD"
+    assert co["stages"]["mining"]["items"][0]["share_pct"] >= 70.0
+    assert co["trade"]["weight_completeness_pct"] == 100
+    assert any(d["exporter_iso3"] == "COD" and d["importer_iso3"] == "CHN" and d["dependency_pct"] > 50 for d in co["buyer_dependencies"])
+
+    # Verify UZB RU page localization & trade depth
+    r_uzb = client.get("/ru/country/UZB")
+    assert r_uzb.status_code == 200
+    vis_html = r_uzb.text.split("window.KVM_I18N")[0]
+    assert "Центральная Азия" in vis_html
+    assert "Central Asia" not in vis_html
+    assert ">smelter<" not in vis_html.lower()
+    assert ">licence<" not in vis_html.lower()
+
 

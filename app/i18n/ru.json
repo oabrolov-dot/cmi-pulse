@@ -175,5 +175,12 @@
   "add_country_btn": "+ Страна",
   "sub_low": "Низкая",
   "sub_moderate": "Умеренная",
-  "sub_high": "Высокая"
+  "sub_high": "Высокая",
+  "description_col": "Описание",
+  "type_smelter": "Металлургический завод",
+  "type_refinery": "Завод переработки",
+  "type_licence": "Лицензирование экспорта",
+  "type_export_duty": "Экспортная пошлина",
+  "type_quota": "Экспортная квота",
+  "type_prohibition": "Запрет экспорта"
 }

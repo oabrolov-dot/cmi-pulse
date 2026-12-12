@@ -312,15 +312,15 @@ def apply_tz_updates() -> None:
         for mid, (p_unit, p_src) in price_meta.items():
             conn.execute("UPDATE prices SET unit = ?, source = ? WHERE mineral_id = ?", (p_unit, p_src, mid))
 
-        # 9. FEAT-07: Additional Central Asia registry deposits & facilities
+        # 9. FEAT-07: Additional Central Asia registry deposits & facilities (no duplicate Sautbay)
+        conn.execute("DELETE FROM deposits WHERE id = 'dep-uzb-sautbay'")
         conn.execute(
             """
             INSERT OR IGNORE INTO deposits (id, name, country_iso3, lat, lon, minerals_json, status, operator, capacity, unit, source, updated_at)
             VALUES
-              ('dep-uzb-sautbay', 'Sautbay (Tungsten)', 'UZB', 41.48, 64.92, '["w"]', 'development', 'Uzbekgeologiya / AGMK', 1500, 't WO3/yr', 'stat.uz / USGS', ?),
               ('dep-kaz-zhezkazgan', 'Zhezkazgan Copper Belt', 'KAZ', 47.78, 67.71, '["cu", "re", "ag"]', 'production', 'Kazakhmys', 195000, 't Cu/yr', 'stat.gov.kz / USGS', ?)
             """,
-            (now, now),
+            (now,),
         )
         conn.execute(
             """

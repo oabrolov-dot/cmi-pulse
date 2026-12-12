@@ -171,7 +171,7 @@
           <h3 style="margin:0;">{{ t.price_5y }}</h3>
           {% if p_prev and p_prev.value %}
             {% set yoy = ((p_last.value - p_prev.value) / p_prev.value * 100.0) %}
-            <span class="mono {{ 'badge-ok' if yoy >= 0 else 'badge-crit' }}">{{ ("+.1f"|format(yoy)) if yoy >= 0 else ("%.1f"|format(yoy)) }}% YoY</span>
+            <span class="mono {{ 'badge-ok' if yoy >= 0 else 'badge-crit' }}">{{ ("%+.1f"|format(yoy)) }}% YoY</span>
           {% endif %}
         </div>
         <div style="font-size:12px; color:var(--text-muted);">{{ p_last.unit }} · {{ t.source_label }}: {{ p_last.source }}</div>

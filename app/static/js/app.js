@@ -238,53 +238,17 @@
 
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
-        // Guarded GSAP targets (BUG-17: 0 console warnings on subpages)
+        // Guarded subtle motion without opacity-0 traps on below-the-fold cards
         const heroEls = document.querySelectorAll(".editorial-hero-copy, .hero-stats-grid, .dock-wrap, .mineral-panel, .legend-box");
         if (heroEls.length) {
           gsap.from(heroEls, {
-            y: 12,
-            opacity: 0,
-            duration: 0.45,
-            stagger: 0.06,
+            y: 10,
+            duration: 0.35,
+            stagger: 0.04,
             ease: "power2.out",
-            clearProps: "transform,opacity",
+            clearProps: "transform",
           });
         }
-
-        // Animate cards & sections on scroll with ScrollTrigger
-        document.querySelectorAll(".page-container .card").forEach((card) => {
-          gsap.from(card, {
-            y: 22,
-            opacity: 0,
-            duration: 0.5,
-            ease: "power2.out",
-            clearProps: "transform,opacity",
-            scrollTrigger: {
-              trigger: card,
-              start: "top 88%",
-              once: true,
-            },
-          });
-        });
-
-        // Stagger KPI cards inside grids
-        document.querySelectorAll(".page-container .kpi-grid").forEach((grid) => {
-          const cards = grid.querySelectorAll(".kpi-card");
-          if (!cards.length) return;
-          gsap.from(cards, {
-            y: 16,
-            opacity: 0,
-            duration: 0.4,
-            stagger: 0.05,
-            ease: "power2.out",
-            clearProps: "transform,opacity",
-            scrollTrigger: {
-              trigger: grid,
-              start: "top 90%",
-              once: true,
-            },
-          });
-        });
       });
     }
   });

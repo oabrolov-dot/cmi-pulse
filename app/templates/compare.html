@@ -424,18 +424,22 @@
       });
     });
 
-    // Mini political map highlighting all 2-5 selected countries
-    const matchExpr = ["match", ["coalesce", ["get", "ISO_A3"], ["get", "ADM0_A3"], ""]];
-    multiCountries.forEach((mc, idx) => {
-      matchExpr.push(mc.iso3, cmpPalette[idx % cmpPalette.length]);
-    });
-    matchExpr.push("#152232");
+    // Mini political map highlighting all 2-5 selected countries (theme-aware)
+    const isLight = () => document.documentElement.getAttribute("data-theme") === "light";
+    const getMatchExpr = () => {
+      const m = ["match", ["coalesce", ["get", "ISO_A3"], ["get", "ADM0_A3"], ""]];
+      multiCountries.forEach((mc, idx) => {
+        m.push(mc.iso3, cmpPalette[idx % cmpPalette.length]);
+      });
+      m.push(isLight() ? "#DFDDD4" : "#152232");
+      return m;
+    };
 
     const cmap = new maplibregl.Map({
       container: "compareMap",
       style: {
         version: 8,
-        layers: [{ id: "bg", type: "background", paint: { "background-color": "#0A0E14" } }],
+        layers: [{ id: "bg", type: "background", paint: { "background-color": isLight() ? "#EDEBE4" : "#0A0E14" } }],
         sources: {},
       },
       center: [35, 25],
@@ -444,8 +448,14 @@
     cmap.on("load", async () => {
       const geo = await (await fetch("/static/data/world_countries.geojson")).json();
       cmap.addSource("world", { type: "geojson", data: geo });
-      cmap.addLayer({ id: "world-fill", type: "fill", source: "world", paint: { "fill-color": matchExpr, "fill-opacity": 0.88 } });
-      cmap.addLayer({ id: "world-line", type: "line", source: "world", paint: { "line-color": "#34465E", "line-width": 0.6 } });
+      cmap.addLayer({ id: "world-fill", type: "fill", source: "world", paint: { "fill-color": getMatchExpr(), "fill-opacity": 0.88 } });
+      cmap.addLayer({ id: "world-line", type: "line", source: "world", paint: { "line-color": isLight() ? "#8B867A" : "#34465E", "line-width": 0.6 } });
+    });
+    window.addEventListener("cmi:themechange", () => {
+      if (!cmap.isStyleLoaded()) return;
+      cmap.setPaintProperty("bg", "background-color", isLight() ? "#EDEBE4" : "#0A0E14");
+      if (cmap.getLayer("world-fill")) cmap.setPaintProperty("world-fill", "fill-color", getMatchExpr());
+      if (cmap.getLayer("world-line")) cmap.setPaintProperty("world-line", "line-color", isLight() ? "#8B867A" : "#34465E");
     });
   });
 </script>
